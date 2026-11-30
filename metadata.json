@@ -1,0 +1,6 @@
+{
+  "name": "New Cookies | كتاب المنيو",
+  "description": "كتاب المنيو التفاعلي لحلواني New Cookies منذ 2017 — قائمة الأصناف والأسعار المحدثة لحظياً مع تجربة تصفح كتاب ثلاثية الأبعاد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
