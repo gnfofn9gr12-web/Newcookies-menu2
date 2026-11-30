@@ -26,6 +26,9 @@ export const MAX_ITEMS_PER_PAGE = 30;
 export const DEFAULT_HEADER_SUBTITLE = 'كتاب المنيو • منذ 2017';
 export const DEFAULT_COVER_TOP_TAGLINE = 'حلواني ومخبوزات • Since 2017';
 export const DEFAULT_COVER_TITLE = 'قائمة الأسعار والمنيو';
+export const DEFAULT_SHARE_TITLE = 'New Cookies | كتاب المنيو - منذ 2017';
+export const DEFAULT_SHARE_DESCRIPTION =
+  'تصفح كتاب المنيو لحلواني New Cookies منذ 2017 بالأسعار المحدثة للأصناف الشرقية والغربية والمخبوزات والتورت والنواعم.';
 
 export interface StoreSettings {
   announcementText: string;
@@ -37,6 +40,8 @@ export interface StoreSettings {
   coverSummaryText: string;
   coverItemsCountText: string;
   coverSummaryHidden: boolean;
+  shareTitle: string;
+  shareDescription: string;
   openHour: number;
   closeHour: number;
   itemsPerPage: number;
@@ -57,6 +62,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   coverSummaryText: '',
   coverItemsCountText: '',
   coverSummaryHidden: false,
+  shareTitle: DEFAULT_SHARE_TITLE,
+  shareDescription: DEFAULT_SHARE_DESCRIPTION,
   openHour: 9,
   closeHour: 24,
   itemsPerPage: DEFAULT_ITEMS_PER_PAGE,

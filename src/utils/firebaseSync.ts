@@ -26,6 +26,8 @@ import {
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_HERO_DESCRIPTION,
+  DEFAULT_SHARE_DESCRIPTION,
+  DEFAULT_SHARE_TITLE,
   DEFAULT_STORE_SETTINGS,
   buildDefaultBookMenu,
   type MenuCategory,
@@ -278,6 +280,14 @@ export function mergeSettingsPatch(base: StoreSettings, patch: unknown): StoreSe
       typeof rec.coverSummaryHidden === 'boolean'
         ? rec.coverSummaryHidden
         : base.coverSummaryHidden,
+    shareTitle:
+      typeof rec.shareTitle === 'string' && rec.shareTitle.trim()
+        ? rec.shareTitle.trim()
+        : base.shareTitle || DEFAULT_SHARE_TITLE,
+    shareDescription:
+      typeof rec.shareDescription === 'string' && rec.shareDescription.trim()
+        ? rec.shareDescription.trim()
+        : base.shareDescription || DEFAULT_SHARE_DESCRIPTION,
     openHour:
       rec.openHour !== undefined && rec.openHour !== null
         ? clampHour(rec.openHour, base.openHour, false)
@@ -389,6 +399,8 @@ function buildSettingsSnapshot(settings: StoreSettings): StoreSettings {
     coverSummaryText: settings.coverSummaryText,
     coverItemsCountText: settings.coverItemsCountText,
     coverSummaryHidden: Boolean(settings.coverSummaryHidden),
+    shareTitle: (settings.shareTitle || '').trim() || DEFAULT_SHARE_TITLE,
+    shareDescription: (settings.shareDescription || '').trim() || DEFAULT_SHARE_DESCRIPTION,
     openHour: settings.openHour,
     closeHour: settings.closeHour,
     itemsPerPage: clampItemsPerPage(settings.itemsPerPage, 10),

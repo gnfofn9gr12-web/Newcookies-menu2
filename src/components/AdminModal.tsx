@@ -23,6 +23,7 @@ import {
   QrCode,
   RotateCcw,
   Settings,
+  Share2,
   Shield,
   Star,
   Trash2,
@@ -38,6 +39,8 @@ import {
   DEFAULT_HEADER_SUBTITLE,
   DEFAULT_HERO_DESCRIPTION,
   DEFAULT_ITEMS_PER_PAGE,
+  DEFAULT_SHARE_DESCRIPTION,
+  DEFAULT_SHARE_TITLE,
   MAX_ITEMS_PER_PAGE,
   MIN_ITEMS_PER_PAGE,
   buildDefaultBookMenu,
@@ -153,6 +156,12 @@ export function AdminModal({
   const [coverSummaryHiddenDraft, setCoverSummaryHiddenDraft] = useState(
     Boolean(settings.coverSummaryHidden),
   );
+  const [shareTitleDraft, setShareTitleDraft] = useState(
+    settings.shareTitle || DEFAULT_SHARE_TITLE,
+  );
+  const [shareDescDraft, setShareDescDraft] = useState(
+    settings.shareDescription || DEFAULT_SHARE_DESCRIPTION,
+  );
   const [openHourDraft, setOpenHourDraft] = useState(settings.openHour);
   const [closeHourDraft, setCloseHourDraft] = useState(settings.closeHour);
   const [announcementDraft, setAnnouncementDraft] = useState(settings.announcementText);
@@ -174,6 +183,8 @@ export function AdminModal({
       setCoverSummaryTextDraft(settings.coverSummaryText);
       setCoverItemsCountTextDraft(settings.coverItemsCountText);
       setCoverSummaryHiddenDraft(Boolean(settings.coverSummaryHidden));
+      setShareTitleDraft(settings.shareTitle || DEFAULT_SHARE_TITLE);
+      setShareDescDraft(settings.shareDescription || DEFAULT_SHARE_DESCRIPTION);
       setOpenHourDraft(settings.openHour);
       setCloseHourDraft(settings.closeHour);
       setAnnouncementDraft(settings.announcementText);
@@ -1668,6 +1679,147 @@ export function AdminModal({
                           افتراضي
                         </button>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Link Share Preview (WhatsApp & Messenger) */}
+                  <div className="md:col-span-2 rounded-2xl bg-cream border border-brandGold/35 p-4 space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-brandPurple/10 text-brandPurple flex items-center justify-center shrink-0">
+                        <Share2 className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="font-heading text-base font-bold text-brandPurple">
+                          معاينة الرابط عند المشاركة (واتساب وماسنجر)
+                        </h4>
+                        <p className="text-xs text-plumText/65">
+                          عدّل العنوان والوصف اللذين يظهران تلقائياً أسفل الرابط عند إرساله في رسائل
+                          واتساب أو ماسنجر
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Live WhatsApp-style Preview Card */}
+                    <div className="rounded-2xl bg-[#1F2C34] text-white p-3 sm:p-3.5 border border-white/10 shadow-sm">
+                      <div className="flex items-center gap-3">
+                        <div className="w-16 h-16 rounded-xl bg-white border border-brandGold/50 overflow-hidden shrink-0 flex items-center justify-center p-1">
+                          <img
+                            src={BRAND_LOGO_DATA_URL}
+                            alt="معاينة شعار New Cookies"
+                            className="w-full h-full object-contain scale-125"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-0.5 text-right">
+                          <div className="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-2">
+                            {shareTitleDraft.trim() || DEFAULT_SHARE_TITLE}
+                          </div>
+                          <div className="text-[11px] sm:text-xs text-white/75 leading-relaxed line-clamp-2">
+                            {shareDescDraft.trim() || DEFAULT_SHARE_DESCRIPTION}
+                          </div>
+                          <div className="text-[11px] text-white/55 font-num pt-0.5" dir="ltr">
+                            newcookies-menu2.vercel.app
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-share-title-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          عنوان معاينة الرابط
+                        </label>
+                        <input
+                          id="admin-share-title-input"
+                          type="text"
+                          value={shareTitleDraft}
+                          onChange={(e) => setShareTitleDraft(e.target.value)}
+                          placeholder={DEFAULT_SHARE_TITLE}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-share-desc-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          وصف معاينة الرابط
+                        </label>
+                        <textarea
+                          id="admin-share-desc-input"
+                          rows={2}
+                          value={shareDescDraft}
+                          onChange={(e) => setShareDescDraft(e.target.value)}
+                          placeholder={DEFAULT_SHARE_DESCRIPTION}
+                          className="emoji-safe-input w-full p-3 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          id="admin-save-share-meta-btn"
+                          onClick={() => {
+                            const nextTitle =
+                              shareTitleDraft.trim() || DEFAULT_SHARE_TITLE;
+                            const nextDesc =
+                              shareDescDraft.trim() || DEFAULT_SHARE_DESCRIPTION;
+                            setShareTitleDraft(nextTitle);
+                            setShareDescDraft(nextDesc);
+                            onUpdateSettings({
+                              ...settings,
+                              shareTitle: nextTitle,
+                              shareDescription: nextDesc,
+                            });
+                            onToast('تم حفظ نصوص معاينة الرابط بنجاح', 'success');
+                          }}
+                          className="px-4 py-2 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          حفظ نصوص المشاركة
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShareTitleDraft(DEFAULT_SHARE_TITLE);
+                            setShareDescDraft(DEFAULT_SHARE_DESCRIPTION);
+                            onUpdateSettings({
+                              ...settings,
+                              shareTitle: DEFAULT_SHARE_TITLE,
+                              shareDescription: DEFAULT_SHARE_DESCRIPTION,
+                            });
+                            onToast('تمت استعادة نصوص المشاركة الافتراضية', 'info');
+                          }}
+                          className="px-3 py-2 rounded-xl bg-white border border-brandGold/35 hover:bg-creamDark text-brandPurple text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          افتراضي
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        id="admin-copy-fresh-share-url-btn"
+                        onClick={async () => {
+                          const freshUrl = `${DEFAULT_QR_URL}/?v=${Math.floor(Date.now() / 1000)}`;
+                          try {
+                            await navigator.clipboard.writeText(freshUrl);
+                            onToast(
+                              'تم نسخ رابط محدّث يظهر النص الجديد فوراً في واتساب!',
+                              'success',
+                            );
+                          } catch {
+                            onToast(`انسخ الرابط: ${freshUrl}`, 'info');
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-brandGold/25 hover:bg-brandGold/40 border border-brandGold/50 text-brandPurple-deep text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>نسخ رابط محدّث لواتساب</span>
+                      </button>
                     </div>
                   </div>
 

@@ -26,6 +26,7 @@ import {
   type FirebaseConnectionState,
 } from './utils/firebaseSync';
 import { BookStage, type ActiveFlipState } from './components/BookStage';
+import { applySocialMetaToDocument } from './utils/socialMeta';
 import { RichHeartText } from './components/RichHeartText';
 import { SearchModal } from './components/SearchModal';
 import { AdminModal } from './components/AdminModal';
@@ -79,6 +80,10 @@ export default function App() {
   useEffect(() => {
     latestCatalogRef.current = { categories, menuItems };
   }, [categories, menuItems]);
+
+  useEffect(() => {
+    applySocialMetaToDocument(settings.shareTitle, settings.shareDescription);
+  }, [settings.shareTitle, settings.shareDescription]);
 
   // Live Firebase Realtime Database & Auth subscription (exact original behavior)
   useEffect(() => {
