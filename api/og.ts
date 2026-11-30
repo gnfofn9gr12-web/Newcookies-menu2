@@ -37,7 +37,13 @@ function replaceMetaContent(
   return html.replace(pattern, (_match, prefix) => `${prefix}"${escapedContent}"`);
 }
 
-function injectMeta(html: string, origin: string, title: string, description: string): string {
+function injectMeta(
+  html: string,
+  origin: string,
+  shareUrl: string,
+  title: string,
+  description: string,
+): string {
   let out = html.replace(/%APP_PUBLIC_URL%/g, origin);
 
   out = out.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtmlText(title)}</title>`);
@@ -46,7 +52,7 @@ function injectMeta(html: string, origin: string, title: string, description: st
   out = replaceMetaContent(out, 'itemprop', 'description', description);
   out = replaceMetaContent(out, 'itemprop', 'image', `${origin}/og-share.jpg`);
 
-  out = replaceMetaContent(out, 'property', 'og:url', `${origin}/`);
+  out = replaceMetaContent(out, 'property', 'og:url', shareUrl);
   out = replaceMetaContent(out, 'property', 'og:title', title);
   out = replaceMetaContent(out, 'property', 'og:description', description);
 
@@ -145,14 +151,28 @@ function resolveRequestOrigin(req: IncomingMessage): string {
   return DEFAULT_ORIGIN;
 }
 
+function resolveShareUrl(req: IncomingMessage, origin: string): string {
+  try {
+    const parsed = new URL(req.url || '/', origin);
+    const vParam = parsed.searchParams.get('v');
+    if (vParam && /^[a-zA-Z0-9_-]{1,32}$/.test(vParam)) {
+      return `${origin}/?v=${encodeURIComponent(vParam)}`;
+    }
+  } catch {
+    // Fallback to root origin
+  }
+  return `${origin}/`;
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const origin = resolveRequestOrigin(req);
+  const shareUrl = resolveShareUrl(req, origin);
   try {
     const [rawHtml, meta] = await Promise.all([loadIndexHtml(origin), fetchStoreShareMeta()]);
-    const renderedHtml = injectMeta(rawHtml, origin, meta.title, meta.description);
+    const renderedHtml = injectMeta(rawHtml, origin, shareUrl, meta.title, meta.description);
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
     res.end(renderedHtml);
   } catch {
     res.statusCode = 302;
