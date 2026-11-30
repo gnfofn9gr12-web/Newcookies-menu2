@@ -420,6 +420,10 @@ body {
   }
 }
 
+.qr-card-surface {
+  background: radial-gradient(circle at 28% 18%, #5b2457 0%, #4a1b47 52%, #3d143b 100%);
+}
+
 @media print {
   body * {
     visibility: hidden !important;
@@ -427,14 +431,17 @@ body {
   #qr-print-stage,
   #qr-print-stage * {
     visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   #qr-print-stage {
     position: fixed !important;
     inset: 0 !important;
     margin: auto !important;
-    background: #FAF6F0 !important;
+    background: #ffffff !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+    padding: 24px !important;
   }
 }

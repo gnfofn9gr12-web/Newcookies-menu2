@@ -185,7 +185,10 @@ export function hydrateCategories(rawCats: unknown): MenuCategory[] {
     cleaned.push({
       id,
       name,
-      subtitle: String(rec.subtitle || '').trim() || `تشكيلة مميزة من ${name}`,
+      subtitle:
+        typeof rec.subtitle === 'string'
+          ? rec.subtitle.trim()
+          : `تشكيلة مميزة من ${name}`,
       // Preserve original image field verbatim so shared RTDB never loses custom images
       image:
         typeof rec.image === 'string' && rec.image.trim() ? rec.image.trim() : '__BUILTIN_CAT__',

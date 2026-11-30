@@ -220,7 +220,7 @@ export function CategoryPage({ page, spineClass = '', cornerAction }: CategoryPa
             </h2>
             {page.subtitle && (
               <p className="text-[11px] sm:text-xs text-plumText/65 mt-0.5 truncate">
-                {page.subtitle}
+                <RichHeartText text={normalizeRedHearts(page.subtitle)} />
               </p>
             )}
           </div>

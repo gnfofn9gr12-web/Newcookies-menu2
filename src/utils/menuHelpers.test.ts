@@ -20,6 +20,7 @@ import {
   reorderCategories,
   reorderItemInCategory,
   splitHeartEmojiSegments,
+  updateCategoryEntry,
 } from './menuHelpers.ts';
 
 test('buildBookPages paginates full catalog with cover, categories, and contact back cover', () => {
@@ -192,6 +193,24 @@ test('category CRUD, item reordering, status normalization, and bulk pricing wor
   if (created.ok) {
     const dup = createCategoryEntry(created.categories, { name: 'مشروبات' });
     assert.equal(dup.ok, false);
+
+    const edited = updateCategoryEntry(created.categories, created.category.id, {
+      name: 'مشروبات باردة',
+      subtitle: 'عصائر طازجة وميلك شيك',
+    });
+    assert.equal(edited.ok, true);
+    if (edited.ok) {
+      assert.equal(edited.category.name, 'مشروبات باردة');
+      assert.equal(edited.category.subtitle, 'عصائر طازجة وميلك شيك');
+
+      const clearedSub = updateCategoryEntry(edited.categories, edited.category.id, {
+        subtitle: '',
+      });
+      assert.equal(clearedSub.ok, true);
+      if (clearedSub.ok) {
+        assert.equal(clearedSub.category.subtitle, '');
+      }
+    }
 
     const deleted = deleteCategoryEntry(created.categories, created.category.id);
     assert.equal(deleted.ok, true);

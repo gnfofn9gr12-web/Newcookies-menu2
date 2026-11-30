@@ -647,3 +647,40 @@ export function applyBulkPricePercentage(
   });
   return { updatedItems, changedCount };
 }
+
+export function updateCategoryEntry(
+  categories: MenuCategory[],
+  categoryId: string,
+  patch: { name?: string; subtitle?: string },
+): { ok: true; categories: MenuCategory[]; category: MenuCategory } | { ok: false; error: string } {
+  const idx = categories.findIndex((c) => c.id === categoryId);
+  if (idx < 0) {
+    return { ok: false, error: 'القسم غير موجود.' };
+  }
+
+  const current = categories[idx];
+  const nextName =
+    patch.name !== undefined ? String(patch.name).trim() : current.name;
+  if (!nextName) {
+    return { ok: false, error: 'يرجى إدخال اسم القسم.' };
+  }
+
+  const duplicate = categories.some(
+    (c) => c.id !== categoryId && c.name.trim().toLowerCase() === nextName.toLowerCase(),
+  );
+  if (duplicate) {
+    return { ok: false, error: 'يوجد قسم آخر بنفس الاسم.' };
+  }
+
+  const nextSubtitle =
+    patch.subtitle !== undefined ? String(patch.subtitle).trim() : current.subtitle;
+
+  const updatedCat: MenuCategory = {
+    ...current,
+    name: nextName,
+    subtitle: nextSubtitle,
+  };
+
+  const nextCategories = categories.map((c) => (c.id === categoryId ? updatedCat : c));
+  return { ok: true, categories: nextCategories, category: updatedCat };
+}

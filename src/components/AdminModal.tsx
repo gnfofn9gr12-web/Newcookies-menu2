@@ -16,6 +16,7 @@ import {
   LogOut,
   Megaphone,
   Minus,
+  Pencil,
   Percent,
   Plus,
   Printer,
@@ -29,6 +30,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { BRAND_LOGO_DATA_URL } from '../data/brandLogo';
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_COVER_TITLE,
@@ -60,6 +62,7 @@ import {
   reorderItemInCategory,
   sanitizeCategoryItemsPerPage,
   sortMenuItemsDefault,
+  updateCategoryEntry,
 } from '../utils/menuHelpers';
 import {
   firebaseSignInAdmin,
@@ -95,6 +98,8 @@ interface AdminModalProps {
 }
 
 type AdminTab = 'menu' | 'categories' | 'settings';
+
+const DEFAULT_QR_URL = 'https://newcookies-menu2.vercel.app';
 
 export function AdminModal({
   open,
@@ -132,6 +137,9 @@ export function AdminModal({
   // Categories tab
   const [newCatName, setNewCatName] = useState('');
   const [newCatSubtitle, setNewCatSubtitle] = useState('');
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editCatNameDraft, setEditCatNameDraft] = useState('');
+  const [editCatSubtitleDraft, setEditCatSubtitleDraft] = useState('');
 
   // Settings tab
   const [heroDescDraft, setHeroDescDraft] = useState(settings.heroDescription);
@@ -153,12 +161,7 @@ export function AdminModal({
   );
   const [bulkCat, setBulkCat] = useState('all');
   const [bulkPct, setBulkPct] = useState('');
-  const [qrUrl, setQrUrl] = useState(() =>
-    typeof window !== 'undefined' &&
-    (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-      ? window.location.origin + window.location.pathname
-      : 'https://new-cookies-menu.vercel.app/',
-  );
+  const [qrUrl, setQrUrl] = useState(DEFAULT_QR_URL);
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
 
@@ -586,7 +589,7 @@ export function AdminModal({
   const hoursPreview = getStoreHoursLabels(openHourDraft, closeHourDraft);
   const safeQrUrl = /^https?:\/\//i.test(qrUrl.trim())
     ? qrUrl.trim()
-    : 'https://new-cookies-menu.vercel.app/';
+    : DEFAULT_QR_URL;
 
   return (
     <div
@@ -1087,52 +1090,159 @@ export function AdminModal({
                     </div>
                   </form>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {categories.map((cat, idx) => {
                       const count = menuItems.filter((i) => i.category === cat.id).length;
+                      const isEditing = editingCatId === cat.id;
+
+                      const startEdit = () => {
+                        setEditingCatId(cat.id);
+                        setEditCatNameDraft(cat.name);
+                        setEditCatSubtitleDraft(cat.subtitle || '');
+                      };
+
+                      const saveEdit = () => {
+                        const res = updateCategoryEntry(categories, cat.id, {
+                          name: editCatNameDraft,
+                          subtitle: normalizeRedHearts(editCatSubtitleDraft),
+                        });
+                        if (!res.ok) {
+                          onToast(res.error, 'error');
+                          return;
+                        }
+                        onUpdateCatalog(res.categories, menuItems);
+                        setEditingCatId(null);
+                        onToast(`تم تحديث قسم «${res.category.name}» بنجاح`, 'success');
+                      };
+
                       return (
                         <div
                           key={cat.id}
-                          className="rounded-2xl bg-white border border-brandGold/30 p-3.5 flex items-center justify-between gap-3"
+                          data-category-row={cat.id}
+                          className="rounded-2xl bg-white border border-brandGold/30 p-3.5 space-y-3"
                         >
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm text-brandPurple truncate">
-                              {cat.name}{' '}
-                              <span className="font-num text-xs text-brandGold-dark">
-                                ({count} صنف)
-                              </span>
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm text-brandPurple truncate">
+                                {cat.name}{' '}
+                                <span className="font-num text-xs text-brandGold-dark">
+                                  ({count} صنف)
+                                </span>
+                              </div>
+                              <div className="text-xs text-plumText/65 truncate">
+                                {cat.subtitle ? (
+                                  cat.subtitle
+                                ) : (
+                                  <span className="italic text-plumText/40">بدون وصف فرعي</span>
+                                )}
+                              </div>
                             </div>
-                            <div className="text-xs text-plumText/65 truncate">{cat.subtitle}</div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                data-edit-cat-btn={cat.id}
+                                onClick={() => (isEditing ? setEditingCatId(null) : startEdit())}
+                                aria-label={`تعديل وصف واسم قسم ${cat.name}`}
+                                title="تعديل الاسم والوصف الفرعي"
+                                className={`px-2.5 h-8 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                                  isEditing
+                                    ? 'bg-brandPurple text-white'
+                                    : 'bg-cream hover:bg-brandGold/30 text-brandPurple'
+                                }`}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">تعديل</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveCategory(idx, -1)}
+                                aria-label="نقل لأعلى"
+                                className="w-8 h-8 rounded-lg bg-cream hover:bg-brandGold/30 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                              >
+                                <ArrowUp className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === categories.length - 1}
+                                onClick={() => handleMoveCategory(idx, 1)}
+                                aria-label="نقل لأسفل"
+                                className="w-8 h-8 rounded-lg bg-cream hover:bg-brandGold/30 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                              >
+                                <ArrowDown className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={categories.length <= 1}
+                                onClick={() => handleDeleteCategory(cat)}
+                                aria-label="حذف القسم"
+                                className="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => handleMoveCategory(idx, -1)}
-                              aria-label="نقل لأعلى"
-                              className="w-8 h-8 rounded-lg bg-cream hover:bg-brandGold/30 disabled:opacity-30 flex items-center justify-center cursor-pointer"
-                            >
-                              <ArrowUp className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === categories.length - 1}
-                              onClick={() => handleMoveCategory(idx, 1)}
-                              aria-label="نقل لأسفل"
-                              className="w-8 h-8 rounded-lg bg-cream hover:bg-brandGold/30 disabled:opacity-30 flex items-center justify-center cursor-pointer"
-                            >
-                              <ArrowDown className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={categories.length <= 1}
-                              onClick={() => handleDeleteCategory(cat)}
-                              aria-label="حذف القسم"
-                              className="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white disabled:opacity-30 flex items-center justify-center cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+
+                          {isEditing && (
+                            <div className="pt-2.5 border-t border-brandGold/20 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div className="space-y-1">
+                                <label className="block text-[11px] font-bold text-brandPurple">
+                                  اسم القسم
+                                </label>
+                                <input
+                                  id="edit-cat-name-input"
+                                  type="text"
+                                  value={editCatNameDraft}
+                                  onChange={(e) => setEditCatNameDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      saveEdit();
+                                    }
+                                  }}
+                                  className="emoji-safe-input w-full px-3 py-1.5 rounded-xl bg-cream/60 border border-brandGold/35 text-xs sm:text-sm"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="block text-[11px] font-bold text-brandPurple">
+                                  الوصف المختصر أسفل اسم القسم (اتركه فارغاً لإخفائه)
+                                </label>
+                                <input
+                                  id="edit-cat-subtitle-input"
+                                  type="text"
+                                  value={editCatSubtitleDraft}
+                                  onChange={(e) => setEditCatSubtitleDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      saveEdit();
+                                    }
+                                  }}
+                                  placeholder="مثال: بسبوسة، كنافة، بقلاوة، جلاش..."
+                                  className="emoji-safe-input w-full px-3 py-1.5 rounded-xl bg-cream/60 border border-brandGold/35 text-xs sm:text-sm"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-2 flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingCatId(null)}
+                                  className="px-3 py-1.5 rounded-xl bg-cream hover:bg-creamDark text-plumText/75 text-xs font-bold cursor-pointer"
+                                >
+                                  إلغاء
+                                </button>
+                                <button
+                                  type="button"
+                                  id="save-cat-edit-btn"
+                                  onClick={saveEdit}
+                                  className="px-4 py-1.5 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold cursor-pointer"
+                                >
+                                  حفظ التعديل
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1763,44 +1873,232 @@ export function AdminModal({
                     </button>
                   </div>
 
-                  {/* QR Code */}
-                  <div className="rounded-2xl bg-cream border border-brandGold/30 p-4 space-y-3">
-                    <div className="text-xs font-bold text-brandPurple flex items-center gap-1.5">
-                      <QrCode className="w-4 h-4 text-brandGold-dark" />
-                      <span>باركود المنيو للطباعة</span>
+                  {/* QR Code Printable Card (Matching Reference Plum & Gold Design) */}
+                  <div className="md:col-span-2 rounded-2xl bg-cream border border-brandGold/35 p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="text-sm font-bold text-brandPurple flex items-center gap-2">
+                        <QrCode className="w-4 h-4 text-brandGold-dark" />
+                        <span>باركود المنيو القابل للطباعة</span>
+                      </div>
+                      <div className="text-[11px] text-plumText/65">
+                        يتم تحديث الباركود تلقائياً حسب الرابط أدناه
+                      </div>
                     </div>
+
                     <input
+                      id="qr-url-input"
                       type="url"
                       value={qrUrl}
                       onChange={(e) => setQrUrl(e.target.value)}
                       dir="ltr"
-                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-brandGold/35 text-xs font-num"
+                      aria-label="رابط المنيو لرمز QR"
+                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm font-num text-plumText"
                     />
+
+                    {/* Printable Stage (prints ONLY this clean card with exact plum & gold colors) */}
                     <div
                       id="qr-print-stage"
-                      className="bg-white rounded-2xl p-3 border border-brandGold/30 flex items-center justify-between gap-3"
+                      className="flex items-center justify-center py-3 sm:py-4"
                     >
-                      <img
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(safeQrUrl)}`}
-                        alt="رمز QR لكتاب منيو New Cookies"
-                        className="w-20 h-20 rounded-xl border border-brandGold/30"
-                      />
-                      <div className="flex-1 text-right space-y-1">
-                        <div className="font-heading text-sm font-bold text-brandPurple">
-                          New Cookies Menu
+                      <div
+                        id="qr-print-card"
+                        className="qr-card-surface w-[310px] sm:w-[348px] rounded-[30px] border-[3px] border-brandGold px-5 sm:px-6 pt-6 pb-8 shadow-[0_22px_50px_-14px_rgba(36,11,35,0.45)] flex flex-col items-center text-center"
+                      >
+                        {/* Top New Cookies White Rounded Logo Badge */}
+                        <div className="w-[128px] h-[82px] sm:w-[138px] sm:h-[88px] rounded-[22px] bg-white border-[2.5px] border-brandGold flex items-center justify-center overflow-hidden shadow-sm">
+                          <img
+                            src={BRAND_LOGO_DATA_URL}
+                            alt="شعار New Cookies"
+                            className="w-full h-full object-contain scale-[1.52]"
+                          />
                         </div>
-                        <p className="text-[11px] text-plumText/65">
-                          امسح الرمز لتصفح كتاب المنيو
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => window.print()}
-                          className="mt-1 px-3 py-1.5 rounded-lg bg-brandPurple text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>طباعة البطاقة</span>
-                        </button>
+
+                        {/* Live QR Code inside Crisp White Rounded Square */}
+                        <div className="mt-5 w-[216px] h-[216px] sm:w-[236px] sm:h-[236px] rounded-[26px] bg-white p-3.5 sm:p-4 flex items-center justify-center shadow-sm">
+                          <img
+                            id="qr-card-image"
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&color=000000&bgcolor=FFFFFF&data=${encodeURIComponent(safeQrUrl)}`}
+                            crossOrigin="anonymous"
+                            alt="رمز QR لكتاب منيو New Cookies"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+
+                        {/* Bottom Arabic Callout & Branches */}
+                        <div className="mt-6 space-y-2.5 w-full">
+                          <div className="font-body text-[15px] sm:text-[16.5px] font-bold text-brandGold-light leading-snug whitespace-nowrap">
+                            امسح الكود لتصفح المنيو والأسعار
+                          </div>
+                          <div className="font-body text-xs sm:text-[13.5px] font-medium text-brandGold-light/80">
+                            المحمودية • المنشية الجديدة
+                          </div>
+                        </div>
                       </div>
+                    </div>
+
+                    {/* Print & Download Controls (outside #qr-print-stage so buttons never print) */}
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        id="qr-print-btn"
+                        onClick={() => window.print()}
+                        className="px-5 py-2.5 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4 text-brandGold" />
+                        <span>طباعة البطاقة</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        id="qr-download-btn"
+                        onClick={async () => {
+                          try {
+                            const W = 1080;
+                            const H = 1480;
+                            const canvas = document.createElement('canvas');
+                            canvas.width = W;
+                            canvas.height = H;
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) throw new Error('Canvas unavailable');
+
+                            const drawRoundedRect = (
+                              x: number,
+                              y: number,
+                              w: number,
+                              h: number,
+                              r: number,
+                            ) => {
+                              ctx.beginPath();
+                              ctx.moveTo(x + r, y);
+                              ctx.lineTo(x + w - r, y);
+                              ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+                              ctx.lineTo(x + w, y + h - r);
+                              ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                              ctx.lineTo(x + r, y + h);
+                              ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                              ctx.lineTo(x, y + r);
+                              ctx.quadraticCurveTo(x, y, x + r, y);
+                              ctx.closePath();
+                            };
+
+                            // Crisp white outer margin
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.fillRect(0, 0, W, H);
+
+                            // Plum card background
+                            const pad = 44;
+                            const cardW = W - pad * 2;
+                            const cardH = H - pad * 2;
+                            const grad = ctx.createRadialGradient(
+                              pad + cardW * 0.28,
+                              pad + cardH * 0.18,
+                              40,
+                              pad + cardW * 0.5,
+                              pad + cardH * 0.5,
+                              cardH * 0.85,
+                            );
+                            grad.addColorStop(0, '#5B2457');
+                            grad.addColorStop(0.55, '#4A1B47');
+                            grad.addColorStop(1, '#3D143B');
+
+                            drawRoundedRect(pad, pad, cardW, cardH, 86);
+                            ctx.fillStyle = grad;
+                            ctx.fill();
+                            ctx.lineWidth = 9;
+                            ctx.strokeStyle = '#D4A373';
+                            ctx.stroke();
+
+                            // Helper to load image safely
+                            const loadImg = (src: string, anonymous = false) =>
+                              new Promise<HTMLImageElement>((resolve, reject) => {
+                                const img = new Image();
+                                if (anonymous) img.crossOrigin = 'anonymous';
+                                img.onload = () => resolve(img);
+                                img.onerror = reject;
+                                img.src = src;
+                              });
+
+                            // Top Logo White Rounded Box
+                            const logoBoxW = 390;
+                            const logoBoxH = 250;
+                            const logoBoxX = (W - logoBoxW) / 2;
+                            const logoBoxY = pad + 88;
+                            drawRoundedRect(logoBoxX, logoBoxY, logoBoxW, logoBoxH, 62);
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.fill();
+                            ctx.lineWidth = 7;
+                            ctx.strokeStyle = '#D4A373';
+                            ctx.stroke();
+
+                            const logoImg = await loadImg(BRAND_LOGO_DATA_URL);
+                            ctx.save();
+                            drawRoundedRect(logoBoxX + 6, logoBoxY + 6, logoBoxW - 12, logoBoxH - 12, 56);
+                            ctx.clip();
+                            const logoDraw = 290;
+                            ctx.drawImage(
+                              logoImg,
+                              16,
+                              16,
+                              logoImg.width - 32,
+                              logoImg.height - 32,
+                              (W - logoDraw) / 2,
+                              logoBoxY + (logoBoxH - logoDraw) / 2,
+                              logoDraw,
+                              logoDraw,
+                            );
+                            ctx.restore();
+
+                            // Center White Rounded QR Box
+                            const qrBoxSize = 680;
+                            const qrBoxX = (W - qrBoxSize) / 2;
+                            const qrBoxY = logoBoxY + logoBoxH + 74;
+                            drawRoundedRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 76);
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.fill();
+
+                            const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&color=000000&bgcolor=FFFFFF&data=${encodeURIComponent(safeQrUrl)}`;
+                            const qrImg = await loadImg(qrApiUrl, true);
+                            const qrInnerPad = 48;
+                            ctx.drawImage(
+                              qrImg,
+                              qrBoxX + qrInnerPad,
+                              qrBoxY + qrInnerPad,
+                              qrBoxSize - qrInnerPad * 2,
+                              qrBoxSize - qrInnerPad * 2,
+                            );
+
+                            // Bottom Arabic Copy
+                            ctx.textAlign = 'center';
+                            ctx.direction = 'rtl';
+                            ctx.fillStyle = '#EAD0B3';
+                            ctx.font = '700 54px "Tajawal", sans-serif';
+                            ctx.fillText(
+                              'امسح الكود لتصفح المنيو والأسعار',
+                              W / 2,
+                              qrBoxY + qrBoxSize + 115,
+                            );
+                            ctx.fillStyle = 'rgba(234, 208, 179, 0.82)';
+                            ctx.font = '500 38px "Tajawal", sans-serif';
+                            ctx.fillText(
+                              'المحمودية • المنشية الجديدة',
+                              W / 2,
+                              qrBoxY + qrBoxSize + 190,
+                            );
+
+                            const link = document.createElement('a');
+                            link.href = canvas.toDataURL('image/png');
+                            link.download = 'new-cookies-menu-qr.png';
+                            link.click();
+                            onToast('تم تحميل بطاقة الباركود بجودة عالية للطباعة!', 'success');
+                          } catch {
+                            onToast('تعذر تحميل الصورة — يمكنك استخدام زر طباعة البطاقة مباشرة', 'error');
+                          }
+                        }}
+                        className="px-5 py-2.5 rounded-xl bg-white hover:bg-creamDark text-brandPurple border border-brandGold/45 text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <Download className="w-4 h-4 text-brandGold-dark" />
+                        <span>تحميل البطاقة كصورة PNG</span>
+                      </button>
                     </div>
                   </div>
 
