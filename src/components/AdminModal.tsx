@@ -726,7 +726,7 @@ export function AdminModal({
                           onChange={(e) => setNewItemByWeight(e.target.checked)}
                           className="rounded accent-brandPurple"
                         />
-                        <span>يُباع بالوزن (يعرض ربع / نص / كيلو تلقائياً)</span>
+                        <span>يُباع بالوزن (يُعرض السعر للكيلو)</span>
                       </label>
                       <button
                         type="submit"

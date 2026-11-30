@@ -2,7 +2,6 @@ import { ChevronLeft, MapPin, Phone, PhoneCall, Sparkles } from 'lucide-react';
 import { BRAND_LOGO_DATA_URL } from '../data/brandLogo';
 import type { MenuCategory, MenuItem, StoreSettings } from '../data/defaultCatalog';
 import {
-  computeWeightedPrices,
   formatCompactNumber,
   getStoreHoursLabels,
   isStoreOpenAt,
@@ -132,10 +131,10 @@ function MenuRow({ item }: { item: MenuItem }) {
   const status = normalizeItemStatus(item);
   const isUnavailable = status === 'unavailable';
   const isSoon = status === 'soon';
-  const weights = item.isByWeight ? computeWeightedPrices(item.price) : null;
+  const unitLabel = item.isByWeight ? 'ج.م / كيلو' : 'ج.م';
 
   return (
-    <li className={`py-1 ${isUnavailable ? 'opacity-65' : ''}`}>
+    <li className={`py-1.5 ${isUnavailable ? 'opacity-65' : ''}`}>
       <div className="flex items-baseline gap-1">
         <span className="text-[13.5px] sm:text-[14.5px] font-bold text-plumText leading-snug">
           {item.name}
@@ -156,34 +155,15 @@ function MenuRow({ item }: { item: MenuItem }) {
         <span className="dotted-leader" aria-hidden="true" />
         {isUnavailable ? (
           <span className="font-num tabular-nums text-xs sm:text-sm font-semibold text-plumText/40 line-through whitespace-nowrap">
-            {formatCompactNumber(item.price)} ج.م
+            {formatCompactNumber(item.price)} {unitLabel}
           </span>
         ) : (
           <span className="font-num tabular-nums text-sm sm:text-[14.5px] font-bold text-brandPurple whitespace-nowrap">
             {formatCompactNumber(item.price)}{' '}
-            <span className="font-body text-[11px] font-bold text-brandGold-dark">ج.م</span>
+            <span className="font-body text-[11px] font-bold text-brandGold-dark">{unitLabel}</span>
           </span>
         )}
       </div>
-      {weights && (
-        <div className="text-[10.5px] text-plumText/65 leading-tight flex items-center gap-1.5 font-num tabular-nums mt-0.5">
-          <span className="font-body">
-            ربع <strong className="font-num text-plumText/85">{weights.quarter}</strong>
-          </span>
-          <span className="text-brandGold-dark/50" aria-hidden="true">
-            ·
-          </span>
-          <span className="font-body">
-            نص <strong className="font-num text-plumText/85">{weights.half}</strong>
-          </span>
-          <span className="text-brandGold-dark/50" aria-hidden="true">
-            ·
-          </span>
-          <span className="font-body">
-            كيلو <strong className="font-num text-plumText/85">{weights.kilo}</strong> ج.م
-          </span>
-        </div>
-      )}
     </li>
   );
 }
@@ -318,8 +298,8 @@ export function CompanionNotePage({
 
         <div className="w-full max-w-xs space-y-4 my-6">
           <div className="py-3 border-y border-brandGold/25 space-y-1.5 text-sm text-plumText/80">
-            <div className="font-bold text-brandPurple">الأصناف بالوزن متوفرة دائماً</div>
-            <div className="text-xs text-plumText/70">ربع كيلو · نصف كيلو · كيلو كامل</div>
+            <div className="font-bold text-brandPurple">الأصناف بالوزن</div>
+            <div className="text-xs text-plumText/70">السعر المكتوب بجانب كل صنف هو سعر الكيلو</div>
           </div>
           <div className="space-y-1 text-xs sm:text-sm text-plumText/80">
             <div className="font-bold text-brandPurple">مواعيد العمل</div>

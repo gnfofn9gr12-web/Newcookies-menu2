@@ -29,7 +29,7 @@ export interface StoreSettings {
 }
 
 export const DEFAULT_HERO_DESCRIPTION =
-  'تصفح المنيو الكامل بالأسعار المحدثة لمخبوزات وحلويات New Cookies منذ 2017 — استعرض أسعار الربع والنص والكيلو وتشكيلة التورت والنواعم الطازجة.';
+  'تصفح المنيو الكامل بالأسعار المحدثة لمخبوزات وحلويات New Cookies منذ 2017 — استعرض أسعار الكيلو وتشكيلة التورت والمخبوزات والنواعم الطازجة.';
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   announcementText:

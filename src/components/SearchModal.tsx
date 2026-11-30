@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { MenuCategory, MenuItem } from '../data/defaultCatalog';
-import {
-  computeWeightedPrices,
-  formatCompactNumber,
-  normalizeItemStatus,
-} from '../utils/menuHelpers';
+import { formatCompactNumber, normalizeItemStatus } from '../utils/menuHelpers';
 
 interface SearchModalProps {
   open: boolean;
@@ -107,7 +103,7 @@ export function SearchModal({
               </div>
               {matches.slice(0, 35).map((item) => {
                 const status = normalizeItemStatus(item);
-                const weights = item.isByWeight ? computeWeightedPrices(item.price) : null;
+                const unitLabel = item.isByWeight ? 'ج.م / كيلو' : 'ج.م';
                 return (
                   <button
                     key={item.id}
@@ -130,16 +126,13 @@ export function SearchModal({
                       </div>
                       <div className="text-[11px] text-plumText/60 mt-0.5">
                         {catMap[item.category] || item.category}
-                        {weights && (
-                          <span className="font-num">
-                            {' '}
-                            · ربع {weights.quarter} · نص {weights.half} · كيلو {weights.kilo}
-                          </span>
-                        )}
                       </div>
                     </div>
                     <span className="font-num tabular-nums text-sm font-bold text-brandPurple shrink-0">
-                      {formatCompactNumber(item.price)} ج.م
+                      {formatCompactNumber(item.price)}{' '}
+                      <span className="font-body text-[11px] font-bold text-brandGold-dark">
+                        {unitLabel}
+                      </span>
                     </span>
                   </button>
                 );
