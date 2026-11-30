@@ -32,7 +32,13 @@ import {
   type MenuItem,
   type StoreSettings,
 } from '../data/defaultCatalog';
-import { clampHour, normalizeItemStatus, sortMenuItemsDefault } from './menuHelpers';
+import {
+  clampHour,
+  clampItemsPerPage,
+  normalizeItemStatus,
+  sanitizeCategoryItemsPerPage,
+  sortMenuItemsDefault,
+} from './menuHelpers';
 
 /* =====================================================================
    SHARED FIREBASE CONFIG & CONSTANTS (EXACT MATCH WITH ORIGINAL HTML)
@@ -238,6 +244,11 @@ export function hydrateMenuItems(rawItems: unknown, categories: MenuCategory[]):
 export function mergeSettingsPatch(base: StoreSettings, patch: unknown): StoreSettings {
   if (!patch || typeof patch !== 'object') return base;
   const rec = patch as Record<string, unknown>;
+  const nextCategoryPerPage =
+    rec.categoryItemsPerPage !== undefined
+      ? sanitizeCategoryItemsPerPage(rec.categoryItemsPerPage)
+      : sanitizeCategoryItemsPerPage(base.categoryItemsPerPage);
+
   return {
     announcementText:
       typeof rec.announcementText === 'string' ? rec.announcementText : base.announcementText,
@@ -249,6 +260,21 @@ export function mergeSettingsPatch(base: StoreSettings, patch: unknown): StoreSe
       typeof rec.heroDescription === 'string' && rec.heroDescription.trim()
         ? rec.heroDescription.trim()
         : base.heroDescription || DEFAULT_HERO_DESCRIPTION,
+    headerSubtitle:
+      typeof rec.headerSubtitle === 'string' ? rec.headerSubtitle : base.headerSubtitle,
+    coverTopTagline:
+      typeof rec.coverTopTagline === 'string' ? rec.coverTopTagline : base.coverTopTagline,
+    coverTitle: typeof rec.coverTitle === 'string' ? rec.coverTitle : base.coverTitle,
+    coverSummaryText:
+      typeof rec.coverSummaryText === 'string' ? rec.coverSummaryText : base.coverSummaryText,
+    coverItemsCountText:
+      typeof rec.coverItemsCountText === 'string'
+        ? rec.coverItemsCountText
+        : base.coverItemsCountText,
+    coverSummaryHidden:
+      typeof rec.coverSummaryHidden === 'boolean'
+        ? rec.coverSummaryHidden
+        : base.coverSummaryHidden,
     openHour:
       rec.openHour !== undefined && rec.openHour !== null
         ? clampHour(rec.openHour, base.openHour, false)
@@ -257,6 +283,11 @@ export function mergeSettingsPatch(base: StoreSettings, patch: unknown): StoreSe
       rec.closeHour !== undefined && rec.closeHour !== null
         ? clampHour(rec.closeHour, base.closeHour, true)
         : base.closeHour,
+    itemsPerPage:
+      rec.itemsPerPage !== undefined && rec.itemsPerPage !== null
+        ? clampItemsPerPage(rec.itemsPerPage, base.itemsPerPage)
+        : clampItemsPerPage(base.itemsPerPage, 10),
+    categoryItemsPerPage: nextCategoryPerPage,
   };
 }
 
@@ -344,14 +375,26 @@ export function saveLocalMenu(categories: MenuCategory[], menuItems: MenuItem[])
   }
 }
 
-export function saveLocalSettings(settings: StoreSettings): void {
-  const snapshot: StoreSettings = {
+function buildSettingsSnapshot(settings: StoreSettings): StoreSettings {
+  return {
     announcementText: settings.announcementText,
     announcementHidden: settings.announcementHidden,
     heroDescription: settings.heroDescription,
+    headerSubtitle: settings.headerSubtitle,
+    coverTopTagline: settings.coverTopTagline,
+    coverTitle: settings.coverTitle,
+    coverSummaryText: settings.coverSummaryText,
+    coverItemsCountText: settings.coverItemsCountText,
+    coverSummaryHidden: Boolean(settings.coverSummaryHidden),
     openHour: settings.openHour,
     closeHour: settings.closeHour,
+    itemsPerPage: clampItemsPerPage(settings.itemsPerPage, 10),
+    categoryItemsPerPage: sanitizeCategoryItemsPerPage(settings.categoryItemsPerPage),
   };
+}
+
+export function saveLocalSettings(settings: StoreSettings): void {
+  const snapshot = buildSettingsSnapshot(settings);
   try {
     const prev = JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS) || '{}') as Record<
       string,
@@ -560,13 +603,7 @@ export async function syncSettingsToFirebase(
 ): Promise<boolean> {
   if (!connected || !fbDb || !user) return false;
   try {
-    await update(ref(fbDb, 'newCookiesData/storeSettings'), {
-      announcementText: settings.announcementText,
-      announcementHidden: settings.announcementHidden,
-      heroDescription: settings.heroDescription,
-      openHour: settings.openHour,
-      closeHour: settings.closeHour,
-    });
+    await update(ref(fbDb, 'newCookiesData/storeSettings'), buildSettingsSnapshot(settings));
     return true;
   } catch {
     return false;
@@ -589,13 +626,7 @@ export async function pushAllDataToFirebase(
   try {
     const payload = buildCompactMenuPayload(categories, menuItems);
     await update(ref(fbDb, 'newCookiesData'), payload);
-    await update(ref(fbDb, 'newCookiesData/storeSettings'), {
-      announcementText: settings.announcementText,
-      announcementHidden: settings.announcementHidden,
-      heroDescription: settings.heroDescription,
-      openHour: settings.openHour,
-      closeHour: settings.closeHour,
-    });
+    await update(ref(fbDb, 'newCookiesData/storeSettings'), buildSettingsSnapshot(settings));
     return {
       ok: true,
       message: 'تم رفع ومزامنة جميع البيانات إلى Firebase بنجاح!',

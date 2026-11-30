@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Clock,
   Cloud,
   CloudUpload,
@@ -14,6 +15,7 @@ import {
   Lock,
   LogOut,
   Megaphone,
+  Minus,
   Percent,
   Plus,
   Printer,
@@ -23,12 +25,19 @@ import {
   Shield,
   Star,
   Trash2,
+  Type,
   Upload,
   X,
 } from 'lucide-react';
 import {
   DEFAULT_CATEGORIES,
+  DEFAULT_COVER_TITLE,
+  DEFAULT_COVER_TOP_TAGLINE,
+  DEFAULT_HEADER_SUBTITLE,
   DEFAULT_HERO_DESCRIPTION,
+  DEFAULT_ITEMS_PER_PAGE,
+  MAX_ITEMS_PER_PAGE,
+  MIN_ITEMS_PER_PAGE,
   buildDefaultBookMenu,
   type ItemStatus,
   type MenuCategory,
@@ -37,6 +46,8 @@ import {
 } from '../data/defaultCatalog';
 import {
   applyBulkPricePercentage,
+  buildBookPages,
+  clampItemsPerPage,
   createCategoryEntry,
   deleteCategoryEntry,
   formatHourLongAr,
@@ -47,6 +58,7 @@ import {
   normalizeRedHearts,
   reorderCategories,
   reorderItemInCategory,
+  sanitizeCategoryItemsPerPage,
   sortMenuItemsDefault,
 } from '../utils/menuHelpers';
 import {
@@ -123,9 +135,22 @@ export function AdminModal({
 
   // Settings tab
   const [heroDescDraft, setHeroDescDraft] = useState(settings.heroDescription);
+  const [headerSubtitleDraft, setHeaderSubtitleDraft] = useState(settings.headerSubtitle);
+  const [coverTopTaglineDraft, setCoverTopTaglineDraft] = useState(settings.coverTopTagline);
+  const [coverTitleDraft, setCoverTitleDraft] = useState(settings.coverTitle);
+  const [coverSummaryTextDraft, setCoverSummaryTextDraft] = useState(settings.coverSummaryText);
+  const [coverItemsCountTextDraft, setCoverItemsCountTextDraft] = useState(
+    settings.coverItemsCountText,
+  );
+  const [coverSummaryHiddenDraft, setCoverSummaryHiddenDraft] = useState(
+    Boolean(settings.coverSummaryHidden),
+  );
   const [openHourDraft, setOpenHourDraft] = useState(settings.openHour);
   const [closeHourDraft, setCloseHourDraft] = useState(settings.closeHour);
   const [announcementDraft, setAnnouncementDraft] = useState(settings.announcementText);
+  const [itemsPerPageInput, setItemsPerPageInput] = useState(
+    String(clampItemsPerPage(settings.itemsPerPage, DEFAULT_ITEMS_PER_PAGE)),
+  );
   const [bulkCat, setBulkCat] = useState('all');
   const [bulkPct, setBulkPct] = useState('');
   const [qrUrl, setQrUrl] = useState(() =>
@@ -140,14 +165,89 @@ export function AdminModal({
   useEffect(() => {
     if (open) {
       setHeroDescDraft(settings.heroDescription);
+      setHeaderSubtitleDraft(settings.headerSubtitle);
+      setCoverTopTaglineDraft(settings.coverTopTagline);
+      setCoverTitleDraft(settings.coverTitle);
+      setCoverSummaryTextDraft(settings.coverSummaryText);
+      setCoverItemsCountTextDraft(settings.coverItemsCountText);
+      setCoverSummaryHiddenDraft(Boolean(settings.coverSummaryHidden));
       setOpenHourDraft(settings.openHour);
       setCloseHourDraft(settings.closeHour);
       setAnnouncementDraft(settings.announcementText);
+      setItemsPerPageInput(
+        String(clampItemsPerPage(settings.itemsPerPage, DEFAULT_ITEMS_PER_PAGE)),
+      );
       setLoginError('');
     }
   }, [open, settings]);
 
   if (!open) return null;
+
+  const currentItemsPerPage = clampItemsPerPage(settings.itemsPerPage, DEFAULT_ITEMS_PER_PAGE);
+  const categoryPerPageMap = sanitizeCategoryItemsPerPage(settings.categoryItemsPerPage);
+
+  const previewBookPages = buildBookPages(categories, menuItems, {
+    itemsPerPage: currentItemsPerPage,
+    categoryItemsPerPage: categoryPerPageMap,
+  });
+  const totalInnerPages = Math.max(1, previewBookPages.length - 2);
+  const itemPageMap: Record<string, number> = {};
+  previewBookPages.forEach((p) => {
+    if (p.type === 'category') {
+      p.items.forEach((it) => {
+        itemPageMap[it.id] = p.pageNumber;
+      });
+    }
+  });
+
+  const applyGlobalItemsPerPage = (nextVal: number) => {
+    const clamped = clampItemsPerPage(nextVal, currentItemsPerPage);
+    setItemsPerPageInput(String(clamped));
+    if (clamped === currentItemsPerPage) return;
+    onUpdateSettings({
+      ...settings,
+      itemsPerPage: clamped,
+      categoryItemsPerPage: categoryPerPageMap,
+    });
+    onToast(`تم تحديث عدد المنتجات في كل صفحة إلى ${clamped}`, 'success');
+  };
+
+  const commitGlobalItemsPerPageInput = () => {
+    const parsed = Math.round(Number(itemsPerPageInput));
+    if (!Number.isFinite(parsed) || parsed < MIN_ITEMS_PER_PAGE || parsed > MAX_ITEMS_PER_PAGE) {
+      setItemsPerPageInput(String(currentItemsPerPage));
+      onToast(
+        `أدخل رقماً صحيحاً بين ${MIN_ITEMS_PER_PAGE} و ${MAX_ITEMS_PER_PAGE}`,
+        'info',
+      );
+      return;
+    }
+    applyGlobalItemsPerPage(parsed);
+  };
+
+  const applyCategoryItemsPerPage = (catId: string, nextVal: number | null) => {
+    const nextMap = { ...categoryPerPageMap };
+    if (nextVal === null) {
+      if (!(catId in nextMap)) return;
+      delete nextMap[catId];
+      onUpdateSettings({
+        ...settings,
+        itemsPerPage: currentItemsPerPage,
+        categoryItemsPerPage: nextMap,
+      });
+      onToast(`تمت استعادة العدد الافتراضي لقسم ${catMap[catId] || catId}`, 'info');
+      return;
+    }
+    const clamped = clampItemsPerPage(nextVal, currentItemsPerPage);
+    if (nextMap[catId] === clamped) return;
+    nextMap[catId] = clamped;
+    onUpdateSettings({
+      ...settings,
+      itemsPerPage: currentItemsPerPage,
+      categoryItemsPerPage: nextMap,
+    });
+    onToast(`تم ضبط قسم ${catMap[catId] || catId} على ${clamped} منتج لكل صفحة`, 'success');
+  };
 
   const catMap = categories.reduce<Record<string, string>>((acc, c) => {
     acc[c.id] = c.name;
@@ -680,6 +780,76 @@ export function AdminModal({
               {/* TAB 1: MENU & PRICES */}
               {activeTab === 'menu' && (
                 <div className="space-y-4">
+                  {/* Quick Items-Per-Page Control Bar */}
+                  <div className="rounded-2xl bg-cream border border-brandGold/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-brandPurple/10 text-brandPurple flex items-center justify-center shrink-0">
+                        <BookOpen className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-brandPurple">
+                          عدد المنتجات في كل صفحة
+                        </div>
+                        <div className="text-[11px] text-plumText/65">
+                          إجمالي صفحات الأصناف حالياً:{' '}
+                          <strong className="font-num text-brandPurple">{totalInnerPages}</strong>{' '}
+                          صفحة
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center rounded-xl bg-white border border-brandGold/40 overflow-hidden">
+                        <button
+                          type="button"
+                          id="menu-per-page-dec"
+                          disabled={currentItemsPerPage <= MIN_ITEMS_PER_PAGE}
+                          onClick={() => applyGlobalItemsPerPage(currentItemsPerPage - 1)}
+                          aria-label="إنقاص منتج من كل صفحة"
+                          title="إنقاص منتج"
+                          className="w-9 h-9 flex items-center justify-center text-brandPurple hover:bg-cream disabled:opacity-35 transition-colors cursor-pointer"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
+                        <input
+                          id="menu-per-page-input"
+                          type="number"
+                          min={MIN_ITEMS_PER_PAGE}
+                          max={MAX_ITEMS_PER_PAGE}
+                          value={itemsPerPageInput}
+                          onChange={(e) => setItemsPerPageInput(e.target.value)}
+                          onBlur={commitGlobalItemsPerPageInput}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitGlobalItemsPerPageInput();
+                            }
+                          }}
+                          aria-label="عدد المنتجات في كل صفحة"
+                          className="w-14 h-9 text-center font-num font-bold text-sm text-brandPurple border-x border-brandGold/25 focus:outline-none focus:bg-cream/50"
+                        />
+                        <button
+                          type="button"
+                          id="menu-per-page-inc"
+                          disabled={currentItemsPerPage >= MAX_ITEMS_PER_PAGE}
+                          onClick={() => applyGlobalItemsPerPage(currentItemsPerPage + 1)}
+                          aria-label="زيادة منتج في كل صفحة"
+                          title="زيادة منتج"
+                          className="w-9 h-9 flex items-center justify-center text-brandPurple hover:bg-cream disabled:opacity-35 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={commitGlobalItemsPerPageInput}
+                        className="px-3.5 py-2 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        تطبيق
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Add Item Form */}
                   <form
                     onSubmit={handleAddItem}
@@ -815,6 +985,12 @@ export function AdminModal({
                                 <div className="text-[11px] text-plumText/60">
                                   {catMap[item.category] || item.category}
                                   {item.isByWeight ? ' · بالوزن' : ''}
+                                  {itemPageMap[item.id] ? (
+                                    <span className="font-num text-brandGold-dark font-semibold">
+                                      {' '}
+                                      · صفحة {itemPageMap[item.id]}
+                                    </span>
+                                  ) : null}
                                 </div>
                               </td>
                               <td className="py-2 px-3">
@@ -1034,6 +1210,356 @@ export function AdminModal({
                       </button>
                     </div>
                   )}
+
+                  {/* Book Pagination Control Card (Global + Per-Category) */}
+                  <div className="md:col-span-2 rounded-2xl bg-cream border border-brandGold/35 p-4 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-brandPurple/10 text-brandPurple flex items-center justify-center shrink-0">
+                          <BookOpen className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h4 className="font-heading text-base font-bold text-brandPurple">
+                            التحكم في عدد المنتجات بكل صفحة
+                          </h4>
+                          <p className="text-xs text-plumText/65">
+                            اكتب العدد مباشرة أو استخدم أزرار (+) و (-) — إجمالي صفحات الأصناف
+                            حالياً:{' '}
+                            <strong className="font-num text-brandPurple">{totalInnerPages}</strong>{' '}
+                            صفحة
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center rounded-xl bg-white border border-brandGold/40 overflow-hidden">
+                          <button
+                            type="button"
+                            id="items-per-page-dec"
+                            disabled={currentItemsPerPage <= MIN_ITEMS_PER_PAGE}
+                            onClick={() => applyGlobalItemsPerPage(currentItemsPerPage - 1)}
+                            aria-label="إنقاص عدد المنتجات في الصفحة"
+                            className="w-9 h-9 flex items-center justify-center text-brandPurple hover:bg-cream disabled:opacity-35 transition-colors cursor-pointer"
+                          >
+                            <Minus className="w-4 h-4" />
+                          </button>
+                          <input
+                            id="items-per-page-input"
+                            type="number"
+                            min={MIN_ITEMS_PER_PAGE}
+                            max={MAX_ITEMS_PER_PAGE}
+                            value={itemsPerPageInput}
+                            onChange={(e) => setItemsPerPageInput(e.target.value)}
+                            onBlur={commitGlobalItemsPerPageInput}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                commitGlobalItemsPerPageInput();
+                              }
+                            }}
+                            aria-label="عدد المنتجات الافتراضي في كل صفحة"
+                            className="w-16 h-9 text-center font-num font-bold text-sm text-brandPurple border-x border-brandGold/25 focus:outline-none focus:bg-cream/50"
+                          />
+                          <button
+                            type="button"
+                            id="items-per-page-inc"
+                            disabled={currentItemsPerPage >= MAX_ITEMS_PER_PAGE}
+                            onClick={() => applyGlobalItemsPerPage(currentItemsPerPage + 1)}
+                            aria-label="زيادة عدد المنتجات في الصفحة"
+                            className="w-9 h-9 flex items-center justify-center text-brandPurple hover:bg-cream disabled:opacity-35 transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={commitGlobalItemsPerPageInput}
+                          className="px-3.5 py-2 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          حفظ العدد
+                        </button>
+
+                        {currentItemsPerPage !== DEFAULT_ITEMS_PER_PAGE && (
+                          <button
+                            type="button"
+                            onClick={() => applyGlobalItemsPerPage(DEFAULT_ITEMS_PER_PAGE)}
+                            className="px-3 py-2 rounded-xl bg-white border border-brandGold/35 hover:bg-creamDark text-brandPurple text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            افتراضي ({DEFAULT_ITEMS_PER_PAGE})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Optional Per-Category Custom Count */}
+                    <details className="rounded-xl bg-white/80 border border-brandGold/25 p-3">
+                      <summary className="text-xs font-bold text-brandPurple cursor-pointer select-none">
+                        تخصيص عدد المنتجات لكل قسم على حدة (اختياري)
+                      </summary>
+                      <div className="mt-3 space-y-2">
+                        {categories.map((cat) => {
+                          const catTotalItems = menuItems.filter(
+                            (it) => it.category === cat.id,
+                          ).length;
+                          const isCustom = cat.id in categoryPerPageMap;
+                          const effectiveCount = isCustom
+                            ? categoryPerPageMap[cat.id]
+                            : currentItemsPerPage;
+                          const catPageCount =
+                            catTotalItems === 0
+                              ? 1
+                              : Math.max(1, Math.ceil(catTotalItems / effectiveCount));
+
+                          return (
+                            <div
+                              key={cat.id}
+                              className="flex flex-wrap items-center justify-between gap-2 py-2 px-2.5 rounded-xl bg-cream/60 border border-brandGold/20"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-plumText">
+                                  {cat.name}{' '}
+                                  <span className="font-num text-brandGold-dark">
+                                    ({catTotalItems} صنف · {catPageCount} صفحة)
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <div className="inline-flex items-center rounded-lg bg-white border border-brandGold/35 overflow-hidden">
+                                  <button
+                                    type="button"
+                                    disabled={effectiveCount <= MIN_ITEMS_PER_PAGE}
+                                    onClick={() =>
+                                      applyCategoryItemsPerPage(cat.id, effectiveCount - 1)
+                                    }
+                                    aria-label={`إنقاص عدد المنتجات في صفحة ${cat.name}`}
+                                    className="w-7 h-7 flex items-center justify-center text-brandPurple hover:bg-cream disabled:opacity-35 cursor-pointer"
+                                  >
+                                    <Minus className="w-3.5 h-3.5" />
+                                  </button>
+                                  <input
+                                    type="number"
+                                    min={MIN_ITEMS_PER_PAGE}
+                                    max={MAX_ITEMS_PER_PAGE}
+                                    defaultValue={effectiveCount}
+                                    key={`${cat.id}-limit-${effectiveCount}`}
+                                    onBlur={(e) => {
+                                      const parsed = Math.round(Number(e.target.value));
+                                      if (
+                                        Number.isFinite(parsed) &&
+                                        parsed >= MIN_ITEMS_PER_PAGE &&
+                                        parsed <= MAX_ITEMS_PER_PAGE
+                                      ) {
+                                        applyCategoryItemsPerPage(cat.id, parsed);
+                                      } else {
+                                        e.target.value = String(effectiveCount);
+                                      }
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        (e.target as HTMLInputElement).blur();
+                                      }
+                                    }}
+                                    aria-label={`عدد المنتجات في صفحة ${cat.name}`}
+                                    className="w-12 h-7 text-center font-num font-bold text-xs text-brandPurple border-x border-brandGold/20 focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={effectiveCount >= MAX_ITEMS_PER_PAGE}
+                                    onClick={() =>
+                                      applyCategoryItemsPerPage(cat.id, effectiveCount + 1)
+                                    }
+                                    aria-label={`زيادة عدد المنتجات في صفحة ${cat.name}`}
+                                    className="w-7 h-7 flex items-center justify-center text-brandPurple hover:bg-cream disabled:opacity-35 cursor-pointer"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+
+                                {isCustom && (
+                                  <button
+                                    type="button"
+                                    onClick={() => applyCategoryItemsPerPage(cat.id, null)}
+                                    title="استعادة العدد العام"
+                                    className="px-2 py-1 rounded-lg bg-white border border-brandGold/30 hover:bg-creamDark text-[11px] font-bold text-plumText/75 cursor-pointer"
+                                  >
+                                    افتراضي
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  </div>
+
+                  {/* Cover & Top Header Editable Texts Card */}
+                  <div className="md:col-span-2 rounded-2xl bg-cream border border-brandGold/35 p-4 space-y-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-brandPurple/10 text-brandPurple flex items-center justify-center shrink-0">
+                        <Type className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="font-heading text-base font-bold text-brandPurple">
+                          تعديل نصوص الغلاف والشريط العلوي
+                        </h4>
+                        <p className="text-xs text-plumText/65">
+                          عدّل النصوص الظاهرة في الشريط العلوي وغلاف الكتاب وملخص الأقسام (اترك أي
+                          حقل فارغاً لإخفائه أو العرض التلقائي)
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-header-subtitle-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          النص الفرعي في الشريط العلوي (تحت New Cookies)
+                        </label>
+                        <input
+                          id="admin-header-subtitle-input"
+                          type="text"
+                          value={headerSubtitleDraft}
+                          onChange={(e) => setHeaderSubtitleDraft(e.target.value)}
+                          placeholder={DEFAULT_HEADER_SUBTITLE}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-cover-tagline-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          العبارة العلوية للغلاف (فوق اللوجو)
+                        </label>
+                        <input
+                          id="admin-cover-tagline-input"
+                          type="text"
+                          value={coverTopTaglineDraft}
+                          onChange={(e) => setCoverTopTaglineDraft(e.target.value)}
+                          placeholder={DEFAULT_COVER_TOP_TAGLINE}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-cover-title-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          العنوان الرئيسي للغلاف (تحت اللوجو)
+                        </label>
+                        <input
+                          id="admin-cover-title-input"
+                          type="text"
+                          value={coverTitleDraft}
+                          onChange={(e) => setCoverTitleDraft(e.target.value)}
+                          placeholder={DEFAULT_COVER_TITLE}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-cover-count-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          سطر عدد الأصناف (اختياري — اتركه فارغاً للتلقائي)
+                        </label>
+                        <input
+                          id="admin-cover-count-input"
+                          type="text"
+                          value={coverItemsCountTextDraft}
+                          onChange={(e) => setCoverItemsCountTextDraft(e.target.value)}
+                          placeholder={`${menuItems.length} صنف محدث بالأسعار (أو اكتب {count})`}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 space-y-1">
+                        <label
+                          htmlFor="admin-cover-summary-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          نص ملخص الأقسام أسفل الوصف (اتركه فارغاً لعرض أسماء الأقسام تلقائياً)
+                        </label>
+                        <input
+                          id="admin-cover-summary-input"
+                          type="text"
+                          value={coverSummaryTextDraft}
+                          onChange={(e) => setCoverSummaryTextDraft(e.target.value)}
+                          placeholder={categories.map((c) => c.name).join(' · ')}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <label className="flex items-center gap-2 text-xs font-bold text-plumText/80 cursor-pointer">
+                        <input
+                          id="admin-cover-summary-hidden-checkbox"
+                          type="checkbox"
+                          checked={coverSummaryHiddenDraft}
+                          onChange={(e) => setCoverSummaryHiddenDraft(e.target.checked)}
+                          className="rounded accent-brandPurple"
+                        />
+                        <span>إخفاء صندوق ملخص الأقسام وعدد الأصناف من الغلاف</span>
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          id="admin-save-cover-texts-btn"
+                          onClick={() => {
+                            onUpdateSettings({
+                              ...settings,
+                              headerSubtitle: normalizeRedHearts(headerSubtitleDraft.trim()),
+                              coverTopTagline: normalizeRedHearts(coverTopTaglineDraft.trim()),
+                              coverTitle: normalizeRedHearts(coverTitleDraft.trim()),
+                              coverSummaryText: normalizeRedHearts(coverSummaryTextDraft.trim()),
+                              coverItemsCountText: normalizeRedHearts(
+                                coverItemsCountTextDraft.trim(),
+                              ),
+                              coverSummaryHidden: coverSummaryHiddenDraft,
+                            });
+                            onToast('تم حفظ نصوص الغلاف والشريط العلوي بنجاح', 'success');
+                          }}
+                          className="px-4 py-2 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          حفظ نصوص الغلاف
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderSubtitleDraft(DEFAULT_HEADER_SUBTITLE);
+                            setCoverTopTaglineDraft(DEFAULT_COVER_TOP_TAGLINE);
+                            setCoverTitleDraft(DEFAULT_COVER_TITLE);
+                            setCoverSummaryTextDraft('');
+                            setCoverItemsCountTextDraft('');
+                            setCoverSummaryHiddenDraft(false);
+                            onUpdateSettings({
+                              ...settings,
+                              headerSubtitle: DEFAULT_HEADER_SUBTITLE,
+                              coverTopTagline: DEFAULT_COVER_TOP_TAGLINE,
+                              coverTitle: DEFAULT_COVER_TITLE,
+                              coverSummaryText: '',
+                              coverItemsCountText: '',
+                              coverSummaryHidden: false,
+                            });
+                            onToast('تمت استعادة النصوص الافتراضية للغلاف', 'info');
+                          }}
+                          className="px-3 py-2 rounded-xl bg-white border border-brandGold/35 hover:bg-creamDark text-brandPurple text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          افتراضي
+                        </button>
+                      </div>
+                    </div>
+                  </div>
 
                   {/* Cover Description */}
                   <div className="rounded-2xl bg-cream border border-brandGold/30 p-4 space-y-3">

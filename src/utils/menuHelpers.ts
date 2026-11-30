@@ -438,12 +438,35 @@ export function computeWeightedPrices(price: number): WeightedPrices {
   };
 }
 
+export function clampItemsPerPage(val: unknown, fallback = 10): number {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return Math.max(1, Math.min(30, n));
+}
+
+export function sanitizeCategoryItemsPerPage(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, number> = {};
+  Object.entries(raw as Record<string, unknown>).forEach(([catId, count]) => {
+    const cleanId = String(catId || '').trim();
+    const num = Math.round(Number(count));
+    if (cleanId && Number.isFinite(num) && num >= 1) {
+      result[cleanId] = Math.max(1, Math.min(30, num));
+    }
+  });
+  return result;
+}
+
 export function buildBookPages(
   categories: MenuCategory[],
   menuItems: MenuItem[],
-  options?: { itemsPerPage?: number },
+  options?: {
+    itemsPerPage?: number;
+    categoryItemsPerPage?: Record<string, number>;
+  },
 ): BookPage[] {
-  const maxPerPage = Math.max(4, Math.min(24, Number(options?.itemsPerPage) || 12));
+  const globalLimit = clampItemsPerPage(options?.itemsPerPage, 10);
+  const perCategoryMap = sanitizeCategoryItemsPerPage(options?.categoryItemsPerPage);
   const cats = Array.isArray(categories) ? categories : [];
   const sorted = sortMenuItemsDefault(Array.isArray(menuItems) ? menuItems : [], cats);
 
@@ -482,14 +505,13 @@ export function buildBookPages(
       return;
     }
 
-    let numPages = 1;
-    if (catItems.length > maxPerPage + 2) {
-      numPages = Math.ceil(catItems.length / maxPerPage);
-    }
-    const perPage = Math.ceil(catItems.length / numPages);
+    const catLimit = perCategoryMap[cat.id]
+      ? clampItemsPerPage(perCategoryMap[cat.id], globalLimit)
+      : globalLimit;
+    const numPages = Math.max(1, Math.ceil(catItems.length / catLimit));
 
     for (let p = 0; p < numPages; p++) {
-      const chunk = catItems.slice(p * perPage, (p + 1) * perPage);
+      const chunk = catItems.slice(p * catLimit, (p + 1) * catLimit);
       if (!chunk.length) continue;
       innerNum += 1;
       pages.push({

@@ -20,12 +20,27 @@ export interface MenuItem {
   sortOrder?: number;
 }
 
+export const DEFAULT_ITEMS_PER_PAGE = 10;
+export const MIN_ITEMS_PER_PAGE = 1;
+export const MAX_ITEMS_PER_PAGE = 30;
+export const DEFAULT_HEADER_SUBTITLE = 'كتاب المنيو • منذ 2017';
+export const DEFAULT_COVER_TOP_TAGLINE = 'حلواني ومخبوزات • Since 2017';
+export const DEFAULT_COVER_TITLE = 'قائمة الأسعار والمنيو';
+
 export interface StoreSettings {
   announcementText: string;
   announcementHidden: boolean;
   heroDescription: string;
+  headerSubtitle: string;
+  coverTopTagline: string;
+  coverTitle: string;
+  coverSummaryText: string;
+  coverItemsCountText: string;
+  coverSummaryHidden: boolean;
   openHour: number;
   closeHour: number;
+  itemsPerPage: number;
+  categoryItemsPerPage?: Record<string, number>;
 }
 
 export const DEFAULT_HERO_DESCRIPTION =
@@ -36,8 +51,16 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
     'مخبوزات وحلويات طازجة يومياً من الفرن • أهلاً بكم في فروع حلواني New Cookies',
   announcementHidden: false,
   heroDescription: DEFAULT_HERO_DESCRIPTION,
+  headerSubtitle: DEFAULT_HEADER_SUBTITLE,
+  coverTopTagline: DEFAULT_COVER_TOP_TAGLINE,
+  coverTitle: DEFAULT_COVER_TITLE,
+  coverSummaryText: '',
+  coverItemsCountText: '',
+  coverSummaryHidden: false,
   openHour: 9,
   closeHour: 24,
+  itemsPerPage: DEFAULT_ITEMS_PER_PAGE,
+  categoryItemsPerPage: {},
 };
 
 export const DEFAULT_CATEGORIES: MenuCategory[] = [

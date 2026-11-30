@@ -115,8 +115,12 @@ export default function App() {
   }, []);
 
   const bookPages = useMemo(
-    () => buildBookPages(categories, menuItems, { itemsPerPage: 10 }),
-    [categories, menuItems],
+    () =>
+      buildBookPages(categories, menuItems, {
+        itemsPerPage: settings.itemsPerPage,
+        categoryItemsPerPage: settings.categoryItemsPerPage,
+      }),
+    [categories, menuItems, settings.itemsPerPage, settings.categoryItemsPerPage],
   );
   const desktopSpreads = useMemo(() => buildDesktopSpreads(bookPages), [bookPages]);
 
@@ -485,7 +489,11 @@ export default function App() {
               <div className="font-heading text-base sm:text-lg font-bold text-brandGold-light group-hover:text-white transition-colors">
                 New Cookies
               </div>
-              <div className="text-[11px] text-cream/70">كتاب المنيو • منذ 2017</div>
+              {settings.headerSubtitle.trim() && (
+                <div id="header-brand-subtitle" className="text-[11px] text-cream/70">
+                  <RichHeartText text={normalizeRedHearts(settings.headerSubtitle)} />
+                </div>
+              )}
             </div>
           </button>
 

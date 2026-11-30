@@ -5,6 +5,7 @@ import {
   applyBulkPricePercentage,
   buildBookPages,
   buildDesktopSpreads,
+  clampItemsPerPage,
   computeWeightedPrices,
   createCategoryEntry,
   deleteCategoryEntry,
@@ -44,6 +45,43 @@ test('buildBookPages paginates full catalog with cover, categories, and contact 
     }
   }
   assert.equal(renderedIds.size, items.length);
+});
+
+test('buildBookPages strictly respects custom global and per-category itemsPerPage', () => {
+  const items = buildDefaultBookMenu();
+
+  // Clamping edge cases
+  assert.equal(clampItemsPerPage(0, 10), 10);
+  assert.equal(clampItemsPerPage(-5, 10), 10);
+  assert.equal(clampItemsPerPage(1), 1);
+  assert.equal(clampItemsPerPage(50), 30);
+
+  // Global itemsPerPage = 6 -> bakery (8 items) splits into 6 + 2
+  const pagesGlobal6 = buildBookPages(DEFAULT_CATEGORIES, items, { itemsPerPage: 6 });
+  const bakeryPages = pagesGlobal6.filter(
+    (p): p is Extract<typeof p, { type: 'category' }> =>
+      p.type === 'category' && p.categoryId === 'bakery',
+  );
+  assert.equal(bakeryPages.length, 2);
+  assert.equal(bakeryPages[0].items.length, 6);
+  assert.equal(bakeryPages[1].items.length, 2);
+
+  // Per-category override: bakery = 8 (1 page) while global = 6 -> oriental still uses 6
+  const pagesWithOverride = buildBookPages(DEFAULT_CATEGORIES, items, {
+    itemsPerPage: 6,
+    categoryItemsPerPage: { bakery: 8 },
+  });
+  const bakeryOverridePages = pagesWithOverride.filter(
+    (p): p is Extract<typeof p, { type: 'category' }> =>
+      p.type === 'category' && p.categoryId === 'bakery',
+  );
+  const orientalPages = pagesWithOverride.filter(
+    (p): p is Extract<typeof p, { type: 'category' }> =>
+      p.type === 'category' && p.categoryId === 'oriental',
+  );
+  assert.equal(bakeryOverridePages.length, 1);
+  assert.equal(bakeryOverridePages[0].items.length, 8);
+  assert.equal(orientalPages[0].items.length, 6);
 });
 
 test('buildDesktopSpreads groups inner pages into 2-page spreads with single covers', () => {

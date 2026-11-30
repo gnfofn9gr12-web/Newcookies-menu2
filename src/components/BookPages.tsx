@@ -6,6 +6,7 @@ import {
   getStoreHoursLabels,
   isStoreOpenAt,
   normalizeItemStatus,
+  normalizeRedHearts,
   type CategoryBookPage,
 } from '../utils/menuHelpers';
 import { RichHeartText } from './RichHeartText';
@@ -39,6 +40,10 @@ export function CoverPage({
 }: CoverPageProps) {
   const { isOpen, labels } = useStoreHoursSummary(settings);
   const catNamesSummary = categories.map((c) => c.name).join(' · ');
+  const resolvedSummaryText = settings.coverSummaryText.trim() || catNamesSummary;
+  const resolvedItemsCountText = settings.coverItemsCountText.trim()
+    ? settings.coverItemsCountText.trim().replace(/\{count\}/g, String(totalItems))
+    : `${totalItems} صنف محدث بالأسعار`;
 
   return (
     <article className="book-cover-surface relative w-full max-w-[540px] min-h-[540px] sm:min-h-[580px] rounded-[24px] p-4 sm:p-5 shadow-book flex flex-col overflow-hidden">
@@ -52,11 +57,18 @@ export function CoverPage({
       <div className="flex-1 rounded-[18px] border border-brandGold/45 p-5 sm:p-6 flex flex-col items-center justify-between text-center relative overflow-hidden">
         {/* Top Ornamental Divider & Hours */}
         <div className="w-full space-y-1.5">
-          <div className="flex items-center justify-center gap-3 text-[11px] sm:text-xs font-medium text-brandGold-light/90">
-            <span className="h-px w-8 bg-brandGold/45" />
-            <span>حلواني ومخبوزات • Since 2017</span>
-            <span className="h-px w-8 bg-brandGold/45" />
-          </div>
+          {settings.coverTopTagline.trim() && (
+            <div
+              id="book-cover-tagline"
+              className="flex items-center justify-center gap-3 text-[11px] sm:text-xs font-medium text-brandGold-light/90"
+            >
+              <span className="h-px w-8 bg-brandGold/45" />
+              <span>
+                <RichHeartText text={normalizeRedHearts(settings.coverTopTagline)} />
+              </span>
+              <span className="h-px w-8 bg-brandGold/45" />
+            </div>
+          )}
           <div className={`text-xs font-bold ${isOpen ? 'text-emerald-300' : 'text-amber-300'}`}>
             {isOpen
               ? `مفتوح الآن • ${labels.shortRange}`
@@ -73,26 +85,38 @@ export function CoverPage({
               className="w-full h-full object-contain scale-[1.35]"
             />
           </div>
-          <h1 className="font-heading text-3xl sm:text-4xl font-bold text-brandGold-light tracking-tight leading-snug">
-            قائمة الأسعار والمنيو
-          </h1>
+          {settings.coverTitle.trim() && (
+            <h1
+              id="book-cover-title"
+              className="font-heading text-3xl sm:text-4xl font-bold text-brandGold-light tracking-tight leading-snug"
+            >
+              <RichHeartText text={normalizeRedHearts(settings.coverTitle)} />
+            </h1>
+          )}
           <p className="font-script text-xl sm:text-2xl text-brandGold mt-0.5">New Cookies</p>
           <p
             id="book-cover-description"
             className="text-xs sm:text-sm text-cream/80 leading-relaxed max-w-sm mt-2.5"
           >
-            <RichHeartText text={settings.heroDescription} />
+            <RichHeartText text={normalizeRedHearts(settings.heroDescription)} />
           </p>
         </div>
 
         {/* Category Summary + Open CTA + Direct Phone */}
         <div className="w-full space-y-3">
-          <div className="text-[11px] sm:text-xs text-brandGold-light/80 leading-relaxed border-y border-brandGold/20 py-2 px-2">
-            {catNamesSummary}
-            <span className="block text-cream/55 mt-0.5 font-num tabular-nums">
-              {totalItems} صنف محدث بالأسعار
-            </span>
-          </div>
+          {!settings.coverSummaryHidden && (
+            <div
+              id="book-cover-summary"
+              className="text-[11px] sm:text-xs text-brandGold-light/80 leading-relaxed border-y border-brandGold/20 py-2 px-2"
+            >
+              <RichHeartText text={normalizeRedHearts(resolvedSummaryText)} />
+              {resolvedItemsCountText && (
+                <span className="block text-cream/55 mt-0.5 font-num tabular-nums">
+                  <RichHeartText text={normalizeRedHearts(resolvedItemsCountText)} />
+                </span>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
@@ -127,16 +151,20 @@ export function CoverPage({
   );
 }
 
-function MenuRow({ item }: { item: MenuItem }) {
+function MenuRow({ item, compact = false }: { item: MenuItem; compact?: boolean }) {
   const status = normalizeItemStatus(item);
   const isUnavailable = status === 'unavailable';
   const isSoon = status === 'soon';
   const unitLabel = item.isByWeight ? 'ج.م / كيلو' : 'ج.م';
 
   return (
-    <li className={`py-1.5 ${isUnavailable ? 'opacity-65' : ''}`}>
+    <li className={`${compact ? 'py-1' : 'py-1.5'} ${isUnavailable ? 'opacity-65' : ''}`}>
       <div className="flex items-baseline gap-1">
-        <span className="text-[13.5px] sm:text-[14.5px] font-bold text-plumText leading-snug">
+        <span
+          className={`${
+            compact ? 'text-[12.5px] sm:text-[13.5px]' : 'text-[13.5px] sm:text-[14.5px]'
+          } font-bold text-plumText leading-snug`}
+        >
           {item.name}
           {item.bestseller && (
             <span
@@ -214,7 +242,7 @@ export function CategoryPage({ page, spineClass = '', cornerAction }: CategoryPa
           {page.items.length > 0 ? (
             <ul className="divide-y divide-brandGold/15">
               {page.items.map((item) => (
-                <MenuRow key={item.id} item={item} />
+                <MenuRow key={item.id} item={item} compact={page.items.length > 13} />
               ))}
             </ul>
           ) : (
