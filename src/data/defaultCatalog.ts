@@ -29,6 +29,37 @@ export const DEFAULT_COVER_TITLE = 'قائمة الأسعار والمنيو';
 export const DEFAULT_SHARE_TITLE = 'New Cookies | كتاب المنيو - منذ 2017';
 export const DEFAULT_SHARE_DESCRIPTION =
   'تصفح كتاب المنيو لحلواني New Cookies منذ 2017 بالأسعار المحدثة للأصناف الشرقية والغربية والمخبوزات والتورت والنواعم.';
+export const DEFAULT_CONTACT_EYEBROW = 'تواصل مباشر وفروعنا';
+export const DEFAULT_CONTACT_TITLE = 'نيو كوكيز .. منذ 2017';
+export const DEFAULT_CONTACT_PHONE_LABEL = 'رقم التواصل والطلب';
+export const DEFAULT_CONTACT_PHONE = '01200051912';
+
+export interface StoreBranch {
+  id: string;
+  badge: string;
+  name: string;
+  address: string;
+  mapUrl?: string;
+}
+
+export const DEFAULT_BRANCHES: StoreBranch[] = [
+  {
+    id: 'branch_1',
+    badge: 'الفرع الرئيسي',
+    name: 'المحمودية',
+    address: 'المحمودية - بجوار برج سما',
+    mapUrl:
+      'https://www.google.com/maps/search/?api=1&query=%D8%A7%D9%84%D9%85%D8%AD%D9%85%D9%88%D8%AF%D9%8A%D8%A9+%D8%A8%D8%AC%D9%88%D8%A7%D8%B1+%D8%A8%D8%B1%D8%AC+%D8%B3%D9%85%D8%A7+%D8%A7%D9%84%D8%A8%D8%AD%D9%8A%D8%B1%D8%A9',
+  },
+  {
+    id: 'branch_2',
+    badge: 'الفرع الثاني',
+    name: 'المنشية الجديدة',
+    address: 'المنشية الجديدة - شارع برج الشروق',
+    mapUrl:
+      'https://www.google.com/maps/search/?api=1&query=%D8%A7%D9%84%D9%85%D9%86%D8%B4%D9%8A%D8%A9+%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF%D8%A9+%D8%B4%D8%A7%D8%B1%D8%B9+%D8%A8%D8%B1%D8%AC+%D8%A7%D9%84%D8%B4%D8%B1%D9%88%D9%82+%D8%A7%D9%84%D8%A8%D8%AD%D9%8A%D8%B1%D8%A9',
+  },
+];
 
 export interface StoreSettings {
   announcementText: string;
@@ -42,6 +73,11 @@ export interface StoreSettings {
   coverSummaryHidden: boolean;
   shareTitle: string;
   shareDescription: string;
+  contactEyebrow: string;
+  contactTitle: string;
+  contactPhoneLabel: string;
+  contactPhone: string;
+  branches: StoreBranch[];
   openHour: number;
   closeHour: number;
   itemsPerPage: number;
@@ -64,6 +100,11 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   coverSummaryHidden: false,
   shareTitle: DEFAULT_SHARE_TITLE,
   shareDescription: DEFAULT_SHARE_DESCRIPTION,
+  contactEyebrow: DEFAULT_CONTACT_EYEBROW,
+  contactTitle: DEFAULT_CONTACT_TITLE,
+  contactPhoneLabel: DEFAULT_CONTACT_PHONE_LABEL,
+  contactPhone: DEFAULT_CONTACT_PHONE,
+  branches: DEFAULT_BRANCHES.map((b) => ({ ...b })),
   openHour: 9,
   closeHour: 24,
   itemsPerPage: DEFAULT_ITEMS_PER_PAGE,

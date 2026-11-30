@@ -25,6 +25,7 @@ import {
 } from 'firebase/database';
 import {
   DEFAULT_CATEGORIES,
+  DEFAULT_CONTACT_PHONE,
   DEFAULT_HERO_DESCRIPTION,
   DEFAULT_SHARE_DESCRIPTION,
   DEFAULT_SHARE_TITLE,
@@ -38,6 +39,7 @@ import {
   clampHour,
   clampItemsPerPage,
   normalizeItemStatus,
+  sanitizeBranches,
   sanitizeCategoryItemsPerPage,
   sortMenuItemsDefault,
 } from './menuHelpers';
@@ -288,6 +290,17 @@ export function mergeSettingsPatch(base: StoreSettings, patch: unknown): StoreSe
       typeof rec.shareDescription === 'string' && rec.shareDescription.trim()
         ? rec.shareDescription.trim()
         : base.shareDescription || DEFAULT_SHARE_DESCRIPTION,
+    contactEyebrow:
+      typeof rec.contactEyebrow === 'string' ? rec.contactEyebrow : base.contactEyebrow,
+    contactTitle: typeof rec.contactTitle === 'string' ? rec.contactTitle : base.contactTitle,
+    contactPhoneLabel:
+      typeof rec.contactPhoneLabel === 'string'
+        ? rec.contactPhoneLabel
+        : base.contactPhoneLabel,
+    contactPhone:
+      typeof rec.contactPhone === 'string' ? rec.contactPhone : base.contactPhone,
+    branches:
+      rec.branches !== undefined ? sanitizeBranches(rec.branches) : sanitizeBranches(base.branches),
     openHour:
       rec.openHour !== undefined && rec.openHour !== null
         ? clampHour(rec.openHour, base.openHour, false)
@@ -401,6 +414,11 @@ function buildSettingsSnapshot(settings: StoreSettings): StoreSettings {
     coverSummaryHidden: Boolean(settings.coverSummaryHidden),
     shareTitle: (settings.shareTitle || '').trim() || DEFAULT_SHARE_TITLE,
     shareDescription: (settings.shareDescription || '').trim() || DEFAULT_SHARE_DESCRIPTION,
+    contactEyebrow: settings.contactEyebrow,
+    contactTitle: settings.contactTitle,
+    contactPhoneLabel: settings.contactPhoneLabel,
+    contactPhone: (settings.contactPhone || '').trim() || DEFAULT_CONTACT_PHONE,
+    branches: sanitizeBranches(settings.branches),
     openHour: settings.openHour,
     closeHour: settings.closeHour,
     itemsPerPage: clampItemsPerPage(settings.itemsPerPage, 10),

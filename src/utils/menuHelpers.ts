@@ -1,4 +1,10 @@
-import type { ItemStatus, MenuCategory, MenuItem } from '../data/defaultCatalog';
+import {
+  DEFAULT_BRANCHES,
+  type ItemStatus,
+  type MenuCategory,
+  type MenuItem,
+  type StoreBranch,
+} from '../data/defaultCatalog';
 
 export const VALID_STATUSES: readonly ItemStatus[] = ['available', 'unavailable', 'soon'];
 
@@ -457,6 +463,57 @@ export function sanitizeCategoryItemsPerPage(raw: unknown): Record<string, numbe
   return result;
 }
 
+export function sanitizeBranches(raw: unknown): StoreBranch[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_BRANCHES.map((b) => ({ ...b }));
+  }
+  const seen = new Set<string>();
+  const cleaned: StoreBranch[] = [];
+  raw.forEach((entry, idx) => {
+    if (!entry || typeof entry !== 'object') return;
+    const rec = entry as Record<string, unknown>;
+    const name = String(rec.name || '').trim();
+    const address = String(rec.address || '').trim();
+    const badge = String(rec.badge || '').trim();
+    const rawMapUrl = typeof rec.mapUrl === 'string' ? rec.mapUrl.trim() : '';
+    if (!name && !address) return;
+    let id = String(rec.id || '').trim() || `branch_${idx + 1}`;
+    if (seen.has(id)) {
+      id = `${id}_${idx + 1}`;
+    }
+    seen.add(id);
+    const branch: StoreBranch = {
+      id,
+      badge,
+      name: name || address,
+      address,
+    };
+    if (/^https?:\/\//i.test(rawMapUrl)) {
+      branch.mapUrl = rawMapUrl;
+    }
+    cleaned.push(branch);
+  });
+  return cleaned;
+}
+
+export function resolveBranchMapUrl(
+  branch: Pick<StoreBranch, 'name' | 'address' | 'mapUrl'>,
+): string {
+  const custom = (branch.mapUrl || '').trim();
+  if (/^https?:\/\//i.test(custom)) {
+    return custom;
+  }
+  const query = (branch.address || branch.name || 'New Cookies').trim();
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+export function normalizeTelHref(phone: string): string {
+  const cleaned = String(phone || '')
+    .trim()
+    .replace(/[^\d+]/g, '');
+  return `tel:${cleaned || '01200051912'}`;
+}
+
 export function buildBookPages(
   categories: MenuCategory[],
   menuItems: MenuItem[],
@@ -535,7 +592,7 @@ export function buildBookPages(
     id: 'contact',
     tabId: 'contact',
     title: 'الفروع والتواصل',
-    subtitle: 'أرقام الطلب والعناوين ومواعيد العمل',
+    subtitle: 'أرقام الطلب والعناوين والفروع',
     pageNumber: innerNum + 1,
   });
 

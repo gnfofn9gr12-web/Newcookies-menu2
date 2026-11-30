@@ -2,24 +2,21 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/og.ts": {
-      "includeFiles": "dist/index.html"
+      "includeFiles": "dist/_shell.html"
     }
   },
-  "routes": [
+  "rewrites": [
     {
-      "src": "^/$",
-      "dest": "/api/og"
+      "source": "/",
+      "destination": "/api/og"
     },
     {
-      "src": "^/index\\.html$",
-      "dest": "/api/og"
+      "source": "/index.html",
+      "destination": "/api/og"
     },
     {
-      "handle": "filesystem"
-    },
-    {
-      "src": "^/(.*)$",
-      "dest": "/api/og"
+      "source": "/((?!api/|assets/|.*\\..*).*)",
+      "destination": "/api/og"
     }
   ]
 }

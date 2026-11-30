@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
-  Clock,
   Cloud,
   CloudUpload,
   Copy,
@@ -14,10 +13,12 @@ import {
   ListChecks,
   Lock,
   LogOut,
+  MapPin,
   Megaphone,
   Minus,
   Pencil,
   Percent,
+  PhoneCall,
   Plus,
   Printer,
   QrCode,
@@ -33,7 +34,12 @@ import {
 } from 'lucide-react';
 import { BRAND_LOGO_DATA_URL } from '../data/brandLogo';
 import {
+  DEFAULT_BRANCHES,
   DEFAULT_CATEGORIES,
+  DEFAULT_CONTACT_EYEBROW,
+  DEFAULT_CONTACT_PHONE,
+  DEFAULT_CONTACT_PHONE_LABEL,
+  DEFAULT_CONTACT_TITLE,
   DEFAULT_COVER_TITLE,
   DEFAULT_COVER_TOP_TAGLINE,
   DEFAULT_HEADER_SUBTITLE,
@@ -47,6 +53,7 @@ import {
   type ItemStatus,
   type MenuCategory,
   type MenuItem,
+  type StoreBranch,
   type StoreSettings,
 } from '../data/defaultCatalog';
 import {
@@ -55,14 +62,13 @@ import {
   clampItemsPerPage,
   createCategoryEntry,
   deleteCategoryEntry,
-  formatHourLongAr,
   getStatusMeta,
-  getStoreHoursLabels,
   moveItemToPositionInCategory,
   normalizeItemStatus,
   normalizeRedHearts,
   reorderCategories,
   reorderItemInCategory,
+  sanitizeBranches,
   sanitizeCategoryItemsPerPage,
   sortMenuItemsDefault,
   updateCategoryEntry,
@@ -162,8 +168,13 @@ export function AdminModal({
   const [shareDescDraft, setShareDescDraft] = useState(
     settings.shareDescription || DEFAULT_SHARE_DESCRIPTION,
   );
-  const [openHourDraft, setOpenHourDraft] = useState(settings.openHour);
-  const [closeHourDraft, setCloseHourDraft] = useState(settings.closeHour);
+  const [contactEyebrowDraft, setContactEyebrowDraft] = useState(settings.contactEyebrow);
+  const [contactTitleDraft, setContactTitleDraft] = useState(settings.contactTitle);
+  const [contactPhoneLabelDraft, setContactPhoneLabelDraft] = useState(settings.contactPhoneLabel);
+  const [contactPhoneDraft, setContactPhoneDraft] = useState(settings.contactPhone);
+  const [branchesDraft, setBranchesDraft] = useState<StoreBranch[]>(() =>
+    sanitizeBranches(settings.branches).map((b) => ({ ...b })),
+  );
   const [announcementDraft, setAnnouncementDraft] = useState(settings.announcementText);
   const [itemsPerPageInput, setItemsPerPageInput] = useState(
     String(clampItemsPerPage(settings.itemsPerPage, DEFAULT_ITEMS_PER_PAGE)),
@@ -185,8 +196,11 @@ export function AdminModal({
       setCoverSummaryHiddenDraft(Boolean(settings.coverSummaryHidden));
       setShareTitleDraft(settings.shareTitle || DEFAULT_SHARE_TITLE);
       setShareDescDraft(settings.shareDescription || DEFAULT_SHARE_DESCRIPTION);
-      setOpenHourDraft(settings.openHour);
-      setCloseHourDraft(settings.closeHour);
+      setContactEyebrowDraft(settings.contactEyebrow);
+      setContactTitleDraft(settings.contactTitle);
+      setContactPhoneLabelDraft(settings.contactPhoneLabel);
+      setContactPhoneDraft(settings.contactPhone);
+      setBranchesDraft(sanitizeBranches(settings.branches).map((b) => ({ ...b })));
       setAnnouncementDraft(settings.announcementText);
       setItemsPerPageInput(
         String(clampItemsPerPage(settings.itemsPerPage, DEFAULT_ITEMS_PER_PAGE)),
@@ -597,10 +611,14 @@ export function AdminModal({
     return true;
   });
 
-  const hoursPreview = getStoreHoursLabels(openHourDraft, closeHourDraft);
   const safeQrUrl = /^https?:\/\//i.test(qrUrl.trim())
     ? qrUrl.trim()
     : DEFAULT_QR_URL;
+  const qrBranchesLine =
+    sanitizeBranches(settings.branches)
+      .map((b) => b.name.trim())
+      .filter(Boolean)
+      .join(' • ') || 'المحمودية • المنشية الجديدة';
 
   return (
     <div
@@ -1823,6 +1841,263 @@ export function AdminModal({
                     </div>
                   </div>
 
+                  {/* Contact Header, Phone & Branches Editor */}
+                  <div className="md:col-span-2 rounded-2xl bg-cream border border-brandGold/35 p-4 space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-brandPurple/10 text-brandPurple flex items-center justify-center shrink-0">
+                        <PhoneCall className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="font-heading text-base font-bold text-brandPurple">
+                          تعديل صفحة الفروع والتواصل ورقم الهاتف
+                        </h4>
+                        <p className="text-xs text-plumText/65">
+                          عدّل عنوان صفحة التواصل ورقم الطلب (يُحدّث تلقائياً في الغلاف وكل
+                          الصفحات) وعناوين الفروع وروابط الخرائط
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-contact-eyebrow-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          السطر العلوي في صفحة التواصل
+                        </label>
+                        <input
+                          id="admin-contact-eyebrow-input"
+                          type="text"
+                          value={contactEyebrowDraft}
+                          onChange={(e) => setContactEyebrowDraft(e.target.value)}
+                          placeholder={DEFAULT_CONTACT_EYEBROW}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-contact-title-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          العنوان الرئيسي لصفحة التواصل
+                        </label>
+                        <input
+                          id="admin-contact-title-input"
+                          type="text"
+                          value={contactTitleDraft}
+                          onChange={(e) => setContactTitleDraft(e.target.value)}
+                          placeholder={DEFAULT_CONTACT_TITLE}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-contact-phone-label-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          عنوان خانة الرقم
+                        </label>
+                        <input
+                          id="admin-contact-phone-label-input"
+                          type="text"
+                          value={contactPhoneLabelDraft}
+                          onChange={(e) => setContactPhoneLabelDraft(e.target.value)}
+                          placeholder={DEFAULT_CONTACT_PHONE_LABEL}
+                          className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="admin-contact-phone-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          رقم التواصل والطلب
+                        </label>
+                        <input
+                          id="admin-contact-phone-input"
+                          type="tel"
+                          dir="ltr"
+                          value={contactPhoneDraft}
+                          onChange={(e) => setContactPhoneDraft(e.target.value)}
+                          placeholder={DEFAULT_CONTACT_PHONE}
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm font-num text-left"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Editable Branches List */}
+                    <div className="space-y-2.5 pt-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-brandPurple flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-brandGold-dark" />
+                          <span>الفروع والعناوين ({branchesDraft.length})</span>
+                        </div>
+                        <button
+                          type="button"
+                          id="admin-add-branch-btn"
+                          onClick={() => {
+                            setBranchesDraft((prev) => [
+                              ...prev,
+                              {
+                                id: `branch_${Date.now().toString(36)}`,
+                                badge: `فرع ${prev.length + 1}`,
+                                name: '',
+                                address: '',
+                                mapUrl: '',
+                              },
+                            ]);
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-white hover:bg-creamDark border border-brandGold/40 text-brandPurple text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>إضافة فرع</span>
+                        </button>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {branchesDraft.map((branch, idx) => (
+                          <div
+                            key={branch.id}
+                            data-admin-branch-row={branch.id}
+                            className="rounded-xl bg-white border border-brandGold/30 p-3 space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-brandGold-dark">
+                                فرع رقم {idx + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBranchesDraft((prev) =>
+                                    prev.filter((b) => b.id !== branch.id),
+                                  )
+                                }
+                                aria-label={`حذف فرع ${branch.name || idx + 1}`}
+                                className="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>حذف</span>
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <input
+                                type="text"
+                                data-branch-field="badge"
+                                value={branch.badge}
+                                onChange={(e) =>
+                                  setBranchesDraft((prev) =>
+                                    prev.map((b) =>
+                                      b.id === branch.id ? { ...b, badge: e.target.value } : b,
+                                    ),
+                                  )
+                                }
+                                placeholder="التسمية (مثال: الفرع الرئيسي)"
+                                className="emoji-safe-input w-full px-3 py-1.5 rounded-xl bg-cream/60 border border-brandGold/30 text-xs"
+                              />
+                              <input
+                                type="text"
+                                data-branch-field="name"
+                                value={branch.name}
+                                onChange={(e) =>
+                                  setBranchesDraft((prev) =>
+                                    prev.map((b) =>
+                                      b.id === branch.id ? { ...b, name: e.target.value } : b,
+                                    ),
+                                  )
+                                }
+                                placeholder="اسم الفرع (مثال: المحمودية)"
+                                className="emoji-safe-input w-full px-3 py-1.5 rounded-xl bg-cream/60 border border-brandGold/30 text-xs font-bold"
+                              />
+                              <input
+                                type="text"
+                                data-branch-field="address"
+                                value={branch.address}
+                                onChange={(e) =>
+                                  setBranchesDraft((prev) =>
+                                    prev.map((b) =>
+                                      b.id === branch.id ? { ...b, address: e.target.value } : b,
+                                    ),
+                                  )
+                                }
+                                placeholder="العنوان التفصيلي للفرع"
+                                className="emoji-safe-input sm:col-span-2 w-full px-3 py-1.5 rounded-xl bg-cream/60 border border-brandGold/30 text-xs"
+                              />
+                              <input
+                                type="url"
+                                dir="ltr"
+                                data-branch-field="mapUrl"
+                                value={branch.mapUrl || ''}
+                                onChange={(e) =>
+                                  setBranchesDraft((prev) =>
+                                    prev.map((b) =>
+                                      b.id === branch.id ? { ...b, mapUrl: e.target.value } : b,
+                                    ),
+                                  )
+                                }
+                                placeholder="رابط خرائط جوجل (اختياري — يُنشأ تلقائياً من العنوان لو فارغ)"
+                                className="sm:col-span-2 w-full px-3 py-1.5 rounded-xl bg-cream/60 border border-brandGold/30 text-xs font-num text-left"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        id="admin-save-contact-btn"
+                        onClick={() => {
+                          const cleanedBranches = sanitizeBranches(branchesDraft);
+                          const nextPhone =
+                            contactPhoneDraft.trim() || DEFAULT_CONTACT_PHONE;
+                          setContactPhoneDraft(nextPhone);
+                          setBranchesDraft(cleanedBranches.map((b) => ({ ...b })));
+                          onUpdateSettings({
+                            ...settings,
+                            contactEyebrow: normalizeRedHearts(contactEyebrowDraft.trim()),
+                            contactTitle: normalizeRedHearts(contactTitleDraft.trim()),
+                            contactPhoneLabel: normalizeRedHearts(contactPhoneLabelDraft.trim()),
+                            contactPhone: nextPhone,
+                            branches: cleanedBranches,
+                          });
+                          onToast('تم حفظ بيانات التواصل والفروع بنجاح', 'success');
+                        }}
+                        className="px-4 py-2 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        حفظ بيانات التواصل والفروع
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const defaultBranchesCopy = DEFAULT_BRANCHES.map((b) => ({ ...b }));
+                          setContactEyebrowDraft(DEFAULT_CONTACT_EYEBROW);
+                          setContactTitleDraft(DEFAULT_CONTACT_TITLE);
+                          setContactPhoneLabelDraft(DEFAULT_CONTACT_PHONE_LABEL);
+                          setContactPhoneDraft(DEFAULT_CONTACT_PHONE);
+                          setBranchesDraft(defaultBranchesCopy);
+                          onUpdateSettings({
+                            ...settings,
+                            contactEyebrow: DEFAULT_CONTACT_EYEBROW,
+                            contactTitle: DEFAULT_CONTACT_TITLE,
+                            contactPhoneLabel: DEFAULT_CONTACT_PHONE_LABEL,
+                            contactPhone: DEFAULT_CONTACT_PHONE,
+                            branches: defaultBranchesCopy,
+                          });
+                          onToast('تمت استعادة بيانات التواصل والفروع الافتراضية', 'info');
+                        }}
+                        className="px-3 py-2 rounded-xl bg-white border border-brandGold/35 hover:bg-creamDark text-brandPurple text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        افتراضي
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Cover Description */}
                   <div className="rounded-2xl bg-cream border border-brandGold/30 p-4 space-y-3">
                     <div className="text-xs font-bold text-brandPurple">وصف غلاف المنيو</div>
@@ -1859,61 +2134,6 @@ export function AdminModal({
                         افتراضي
                       </button>
                     </div>
-                  </div>
-
-                  {/* Store Hours */}
-                  <div className="rounded-2xl bg-cream border border-brandGold/30 p-4 space-y-3">
-                    <div className="text-xs font-bold text-brandPurple flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-brandGold-dark" />
-                      <span>مواعيد العمل</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="text-[11px] font-bold text-plumText/70">يفتح الساعة</label>
-                        <select
-                          value={openHourDraft}
-                          onChange={(e) => setOpenHourDraft(Number(e.target.value))}
-                          className="w-full mt-1 px-2.5 py-2 rounded-xl bg-white border border-brandGold/35 text-xs"
-                        >
-                          {Array.from({ length: 24 }, (_, h) => (
-                            <option key={h} value={h}>
-                              {formatHourLongAr(h)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-bold text-plumText/70">يغلق الساعة</label>
-                        <select
-                          value={closeHourDraft}
-                          onChange={(e) => setCloseHourDraft(Number(e.target.value))}
-                          className="w-full mt-1 px-2.5 py-2 rounded-xl bg-white border border-brandGold/35 text-xs"
-                        >
-                          {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
-                            <option key={h} value={h}>
-                              {formatHourLongAr(h)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <div className="text-xs text-brandPurple font-semibold">
-                      المعاينة: {hoursPreview.longRange}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onUpdateSettings({
-                          ...settings,
-                          openHour: openHourDraft,
-                          closeHour: closeHourDraft,
-                        });
-                        onToast('تم تحديث مواعيد العمل', 'success');
-                      }}
-                      className="w-full py-2 rounded-xl bg-brandPurple text-white text-xs font-bold cursor-pointer"
-                    >
-                      حفظ المواعيد
-                    </button>
                   </div>
 
                   {/* Announcement Bar */}
@@ -2082,7 +2302,7 @@ export function AdminModal({
                             امسح الكود لتصفح المنيو والأسعار
                           </div>
                           <div className="font-body text-xs sm:text-[13.5px] font-medium text-brandGold-light/80">
-                            المحمودية • المنشية الجديدة
+                            {qrBranchesLine}
                           </div>
                         </div>
                       </div>
@@ -2232,7 +2452,7 @@ export function AdminModal({
                             ctx.fillStyle = 'rgba(234, 208, 179, 0.82)';
                             ctx.font = '500 38px "Tajawal", sans-serif';
                             ctx.fillText(
-                              'المحمودية • المنشية الجديدة',
+                              qrBranchesLine,
                               W / 2,
                               qrBoxY + qrBoxSize + 190,
                             );

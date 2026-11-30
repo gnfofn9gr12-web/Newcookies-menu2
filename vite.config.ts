@@ -83,6 +83,13 @@ export default defineConfig(() => {
           const distShell = path.join(distDir, '_shell.html');
           if (fs.existsSync(distIndex)) {
             fs.copyFileSync(distIndex, distShell);
+            // On Vercel, static dist/index.html overrides rewrites for "/".
+            // Removing it ONLY during Vercel builds ensures "/" always hits /api/og
+            // for live Firebase-backed WhatsApp/Messenger OG tags, while /api/og
+            // renders from dist/_shell.html. Local/AI Studio builds keep dist/index.html.
+            if (process.env.VERCEL === '1') {
+              fs.unlinkSync(distIndex);
+            }
           }
         },
       },

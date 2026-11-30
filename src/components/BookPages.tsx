@@ -1,27 +1,21 @@
 import { ChevronLeft, MapPin, Phone, PhoneCall, Sparkles } from 'lucide-react';
 import { BRAND_LOGO_DATA_URL } from '../data/brandLogo';
-import type { MenuCategory, MenuItem, StoreSettings } from '../data/defaultCatalog';
+import {
+  DEFAULT_CONTACT_PHONE,
+  type MenuCategory,
+  type MenuItem,
+  type StoreSettings,
+} from '../data/defaultCatalog';
 import {
   formatCompactNumber,
-  getStoreHoursLabels,
-  isStoreOpenAt,
   normalizeItemStatus,
   normalizeRedHearts,
+  normalizeTelHref,
+  resolveBranchMapUrl,
+  sanitizeBranches,
   type CategoryBookPage,
 } from '../utils/menuHelpers';
 import { RichHeartText } from './RichHeartText';
-
-interface StoreHoursSummary {
-  isOpen: boolean;
-  labels: ReturnType<typeof getStoreHoursLabels>;
-}
-
-export function useStoreHoursSummary(settings: StoreSettings): StoreHoursSummary {
-  const hr = new Date().getHours();
-  const isOpen = isStoreOpenAt(hr, settings.openHour, settings.closeHour);
-  const labels = getStoreHoursLabels(settings.openHour, settings.closeHour);
-  return { isOpen, labels };
-}
 
 interface CoverPageProps {
   categories: MenuCategory[];
@@ -38,7 +32,6 @@ export function CoverPage({
   onOpenBook,
   onGoToContact,
 }: CoverPageProps) {
-  const { isOpen, labels } = useStoreHoursSummary(settings);
   const catNamesSummary = categories.map((c) => c.name).join(' · ');
   const resolvedSummaryText = settings.coverSummaryText.trim() || catNamesSummary;
   const resolvedItemsCountText = settings.coverItemsCountText.trim()
@@ -55,7 +48,7 @@ export function CoverPage({
 
       {/* Inner Gold Double Border Frame */}
       <div className="flex-1 rounded-[18px] border border-brandGold/45 p-5 sm:p-6 flex flex-col items-center justify-between text-center relative overflow-hidden">
-        {/* Top Ornamental Divider & Hours */}
+        {/* Top Ornamental Divider */}
         <div className="w-full space-y-1.5">
           {settings.coverTopTagline.trim() && (
             <div
@@ -69,11 +62,6 @@ export function CoverPage({
               <span className="h-px w-8 bg-brandGold/45" />
             </div>
           )}
-          <div className={`text-xs font-bold ${isOpen ? 'text-emerald-300' : 'text-amber-300'}`}>
-            {isOpen
-              ? `مفتوح الآن • ${labels.shortRange}`
-              : `مغلق الآن • يفتح ${labels.openLabel} (${labels.shortRange})`}
-          </div>
         </div>
 
         {/* Center Logo & Identity */}
@@ -128,15 +116,20 @@ export function CoverPage({
           </button>
 
           <div className="flex items-center justify-center gap-4 text-xs sm:text-sm text-cream/85 pt-0.5">
-            <a
-              href="tel:01200051912"
-              className="hover:text-brandGold transition-colors flex items-center gap-1.5 font-num font-semibold"
-              dir="ltr"
-            >
-              <Phone className="w-3.5 h-3.5 text-brandGold" />
-              <span>01200051912</span>
-            </a>
-            <span className="text-brandGold/40">|</span>
+            {(settings.contactPhone || DEFAULT_CONTACT_PHONE).trim() && (
+              <>
+                <a
+                  id="cover-phone-link"
+                  href={normalizeTelHref(settings.contactPhone || DEFAULT_CONTACT_PHONE)}
+                  className="hover:text-brandGold transition-colors flex items-center gap-1.5 font-num font-semibold"
+                  dir="ltr"
+                >
+                  <Phone className="w-3.5 h-3.5 text-brandGold" />
+                  <span>{(settings.contactPhone || DEFAULT_CONTACT_PHONE).trim()}</span>
+                </a>
+                <span className="text-brandGold/40">|</span>
+              </>
+            )}
             <button
               type="button"
               onClick={onGoToContact}
@@ -312,8 +305,7 @@ export function CompanionNotePage({
   onGoToContact,
   cornerAction,
 }: CompanionNotePageProps) {
-  const { isOpen, labels } = useStoreHoursSummary(settings);
-
+  const phoneDisplay = (settings.contactPhone || DEFAULT_CONTACT_PHONE).trim();
   return (
     <article
       className={`book-paper-surface ${spineClass} text-plumText relative w-full h-full min-h-[540px] sm:min-h-[580px] p-3.5 sm:p-4 flex flex-col select-none`}
@@ -329,22 +321,17 @@ export function CompanionNotePage({
             <div className="font-bold text-brandPurple">الأصناف بالوزن</div>
             <div className="text-xs text-plumText/70">السعر المكتوب بجانب كل صنف هو سعر الكيلو</div>
           </div>
-          <div className="space-y-1 text-xs sm:text-sm text-plumText/80">
-            <div className="font-bold text-brandPurple">مواعيد العمل</div>
-            <div>{labels.longRange}</div>
-            <div className={`font-bold text-xs ${isOpen ? 'text-emerald-700' : 'text-amber-700'}`}>
-              {isOpen ? 'مفتوح الآن' : 'مغلق الآن'}
-            </div>
-          </div>
-          <a
-            href="tel:01200051912"
-            className="w-full py-3 px-4 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
-          >
-            <PhoneCall className="w-4 h-4 text-brandGold" />
-            <span className="font-num tracking-wide" dir="ltr">
-              01200051912
-            </span>
-          </a>
+          {phoneDisplay && (
+            <a
+              href={normalizeTelHref(phoneDisplay)}
+              className="w-full py-3 px-4 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              <PhoneCall className="w-4 h-4 text-brandGold" />
+              <span className="font-num tracking-wide" dir="ltr">
+                {phoneDisplay}
+              </span>
+            </a>
+          )}
         </div>
 
         <button
@@ -387,7 +374,9 @@ interface ContactBackCoverPageProps {
 }
 
 export function ContactBackCoverPage({ settings, onGoToCover }: ContactBackCoverPageProps) {
-  const { isOpen, labels } = useStoreHoursSummary(settings);
+  const phoneDisplay = (settings.contactPhone || DEFAULT_CONTACT_PHONE).trim();
+  const phoneLabel = settings.contactPhoneLabel.trim() || 'رقم التواصل والطلب';
+  const branches = sanitizeBranches(settings.branches);
 
   return (
     <article className="book-cover-surface relative w-full max-w-[540px] min-h-[540px] sm:min-h-[580px] rounded-[24px] p-4 sm:p-5 shadow-book flex flex-col overflow-hidden">
@@ -400,72 +389,78 @@ export function ContactBackCoverPage({ settings, onGoToCover }: ContactBackCover
       <div className="flex-1 rounded-[18px] border border-brandGold/45 p-5 sm:p-6 flex flex-col justify-between text-center">
         {/* Header */}
         <div className="space-y-1">
-          <div className="text-xs font-bold text-brandGold">تواصل مباشر وفروعنا</div>
-          <h2 className="font-heading text-3xl sm:text-4xl font-bold text-brandGold-light">
-            نيو كوكيز .. منذ 2017
-          </h2>
-          <p className="text-xs text-cream/75">
-            {labels.longRange} ·{' '}
-            <span className={`font-bold ${isOpen ? 'text-emerald-300' : 'text-amber-300'}`}>
-              {isOpen ? 'مفتوح الآن' : 'مغلق الآن'}
-            </span>
-          </p>
+          {settings.contactEyebrow.trim() && (
+            <div id="contact-eyebrow-text" className="text-xs font-bold text-brandGold">
+              <RichHeartText text={normalizeRedHearts(settings.contactEyebrow)} />
+            </div>
+          )}
+          {settings.contactTitle.trim() && (
+            <h2
+              id="contact-title-text"
+              className="font-heading text-3xl sm:text-4xl font-bold text-brandGold-light"
+            >
+              <RichHeartText text={normalizeRedHearts(settings.contactTitle)} />
+            </h2>
+          )}
         </div>
 
         {/* Contact Details Blocks */}
         <div className="space-y-3 my-4 text-right">
           {/* Direct Phone Card */}
-          <div className="rounded-2xl bg-black/25 border border-brandGold/30 p-3.5 space-y-2">
-            <div className="text-xs font-bold text-brandGold flex items-center gap-2">
-              <PhoneCall className="w-3.5 h-3.5" />
-              <span>رقم التواصل والطلب</span>
+          {phoneDisplay && (
+            <div className="rounded-2xl bg-black/25 border border-brandGold/30 p-3.5 space-y-2">
+              <div className="text-xs font-bold text-brandGold flex items-center gap-2">
+                <PhoneCall className="w-3.5 h-3.5" />
+                <span id="contact-phone-label-text">
+                  <RichHeartText text={normalizeRedHearts(phoneLabel)} />
+                </span>
+              </div>
+              <a
+                id="contact-phone-link"
+                href={normalizeTelHref(phoneDisplay)}
+                className="w-full py-2.5 px-4 rounded-xl bg-brandGold hover:bg-brandGold-light text-brandPurple-deep font-bold text-lg flex items-center justify-center gap-2.5 shadow-gold transition-colors"
+              >
+                <Phone className="w-4 h-4" />
+                <span className="font-num tracking-wider" dir="ltr">
+                  {phoneDisplay}
+                </span>
+              </a>
             </div>
-            <a
-              href="tel:01200051912"
-              className="w-full py-2.5 px-4 rounded-xl bg-brandGold hover:bg-brandGold-light text-brandPurple-deep font-bold text-lg flex items-center justify-center gap-2.5 shadow-gold transition-colors"
-            >
-              <Phone className="w-4 h-4" />
-              <span className="font-num tracking-wider" dir="ltr">
-                01200051912
-              </span>
-            </a>
-          </div>
+          )}
 
-          {/* Branch 1 */}
-          <div className="rounded-2xl bg-black/25 border border-brandGold/25 p-4 flex items-start justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="text-[11px] font-bold text-brandGold">الفرع الرئيسي</div>
-              <h3 className="font-heading text-base font-bold text-white">المحمودية</h3>
-              <p className="text-xs text-cream/80">المحمودية - بجوار برج سما</p>
-            </div>
-            <a
-              href="https://www.google.com/maps/search/?api=1&query=%D8%A7%D9%84%D9%85%D8%AD%D9%85%D9%88%D8%AF%D9%8A%D8%A9+%D8%A8%D8%AC%D9%88%D8%A7%D8%B1+%D8%A8%D8%B1%D8%AC+%D8%B3%D9%85%D8%A7+%D8%A7%D9%84%D8%A8%D8%AD%D9%8A%D8%B1%D8%A9"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-brandGold hover:text-brandPurple-deep text-brandGold-light text-xs font-bold shrink-0 transition-colors flex items-center gap-1.5"
+          {/* Dynamic Branches */}
+          {branches.map((branch) => (
+            <div
+              key={branch.id}
+              data-branch-card={branch.id}
+              className="rounded-2xl bg-black/25 border border-brandGold/25 p-4 flex items-start justify-between gap-3"
             >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>الخريطة</span>
-            </a>
-          </div>
-
-          {/* Branch 2 */}
-          <div className="rounded-2xl bg-black/25 border border-brandGold/25 p-4 flex items-start justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="text-[11px] font-bold text-brandGold">الفرع الثاني</div>
-              <h3 className="font-heading text-base font-bold text-white">المنشية الجديدة</h3>
-              <p className="text-xs text-cream/80">المنشية الجديدة - شارع برج الشروق</p>
+              <div className="space-y-0.5 min-w-0">
+                {branch.badge.trim() && (
+                  <div className="text-[11px] font-bold text-brandGold">
+                    <RichHeartText text={normalizeRedHearts(branch.badge)} />
+                  </div>
+                )}
+                <h3 className="font-heading text-base font-bold text-white">
+                  <RichHeartText text={normalizeRedHearts(branch.name)} />
+                </h3>
+                {branch.address.trim() && (
+                  <p className="text-xs text-cream/80">
+                    <RichHeartText text={normalizeRedHearts(branch.address)} />
+                  </p>
+                )}
+              </div>
+              <a
+                href={resolveBranchMapUrl(branch)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-brandGold hover:text-brandPurple-deep text-brandGold-light text-xs font-bold shrink-0 transition-colors flex items-center gap-1.5"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>الخريطة</span>
+              </a>
             </div>
-            <a
-              href="https://www.google.com/maps/search/?api=1&query=%D8%A7%D9%84%D9%85%D9%86%D8%B4%D9%8A%D8%A9+%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF%D8%A9+%D8%B4%D8%A7%D8%B1%D8%B9+%D8%A8%D8%B1%D8%AC+%D8%A7%D9%84%D8%B4%D8%B1%D9%88%D9%82+%D8%A7%D9%84%D8%A8%D8%AD%D9%8A%D8%B1%D8%A9"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-brandGold hover:text-brandPurple-deep text-brandGold-light text-xs font-bold shrink-0 transition-colors flex items-center gap-1.5"
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>الخريطة</span>
-            </a>
-          </div>
+          ))}
         </div>
 
         {/* Bottom Action — clean full-width Return to Cover button (no photo version link) */}

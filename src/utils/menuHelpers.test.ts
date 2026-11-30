@@ -16,9 +16,12 @@ import {
   isStoreOpenAt,
   moveItemToPositionInCategory,
   normalizeItemStatus,
+  normalizeTelHref,
   planDesktopFlip,
   reorderCategories,
   reorderItemInCategory,
+  resolveBranchMapUrl,
+  sanitizeBranches,
   splitHeartEmojiSegments,
   updateCategoryEntry,
 } from './menuHelpers.ts';
@@ -236,4 +239,39 @@ test('category CRUD, item reordering, status normalization, and bulk pricing wor
   const segments = splitHeartEmojiSegments('أهلاً ❤️ بكم');
   assert.equal(segments.length, 3);
   assert.equal(segments[1].type, 'red-heart');
+});
+
+test('branch sanitization, Google Maps URL resolution, and tel href normalization work safely', () => {
+  const fallback = sanitizeBranches(undefined);
+  assert.equal(fallback.length, 2);
+  assert.equal(fallback[0].name, 'المحمودية');
+
+  const custom = sanitizeBranches([
+    {
+      id: 'b1',
+      badge: 'فرع جديد',
+      name: 'دمنهور',
+      address: 'شارع الجمهورية - دمنهور',
+      mapUrl: 'javascript:alert(1)',
+    },
+    { id: 'empty', badge: '', name: '   ', address: '' },
+  ]);
+  assert.equal(custom.length, 1);
+  assert.equal(custom[0].mapUrl, undefined);
+
+  const generatedMap = resolveBranchMapUrl(custom[0]);
+  assert.ok(generatedMap.startsWith('https://www.google.com/maps/search/?api=1&query='));
+  assert.ok(generatedMap.includes(encodeURIComponent('شارع الجمهورية - دمنهور')));
+
+  assert.equal(
+    resolveBranchMapUrl({
+      name: 'فرع',
+      address: 'عنوان',
+      mapUrl: 'https://maps.app.goo.gl/example',
+    }),
+    'https://maps.app.goo.gl/example',
+  );
+
+  assert.equal(normalizeTelHref('012 0005-1912'), 'tel:01200051912');
+  assert.equal(normalizeTelHref('+20 100 123 4567'), 'tel:+201001234567');
 });

@@ -120,8 +120,8 @@ async function fetchStoreShareMeta(): Promise<{ title: string; description: stri
 
 async function loadIndexHtml(origin: string): Promise<string> {
   const candidatePaths = [
-    path.join(process.cwd(), 'dist', 'index.html'),
     path.join(process.cwd(), 'dist', '_shell.html'),
+    path.join(process.cwd(), 'dist', 'index.html'),
   ];
   for (const filePath of candidatePaths) {
     try {
