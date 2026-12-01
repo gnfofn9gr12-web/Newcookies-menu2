@@ -13,6 +13,7 @@ import {
   normalizeTelHref,
   resolveBranchMapUrl,
   sanitizeBranches,
+  sanitizeBrandLogoUrl,
   type CategoryBookPage,
 } from '../utils/menuHelpers';
 import { RichHeartText } from './RichHeartText';
@@ -66,11 +67,12 @@ export function CoverPage({
 
         {/* Center Logo & Identity */}
         <div className="my-3 sm:my-4 flex flex-col items-center">
-          <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-white p-1.5 border-2 border-brandGold shadow-2xl flex items-center justify-center overflow-hidden mb-3.5">
+          <div className="h-28 sm:h-32 w-auto max-w-[230px] sm:max-w-[260px] flex items-center justify-center mb-3">
             <img
-              src={BRAND_LOGO_DATA_URL}
+              id="book-cover-logo"
+              src={sanitizeBrandLogoUrl(settings.brandLogoUrl) || BRAND_LOGO_DATA_URL}
               alt="شعار حلواني New Cookies"
-              className="w-full h-full object-contain scale-[1.35]"
+              className="h-full w-auto max-w-full object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)]"
             />
           </div>
           {settings.coverTitle.trim() && (

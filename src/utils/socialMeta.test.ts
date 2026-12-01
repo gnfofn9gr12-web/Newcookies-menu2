@@ -27,9 +27,20 @@ test('applySocialMetaToHtml replaces title, description, OG, Twitter, itemprop, 
   assert.ok(result.includes(`content="${customDesc}"`));
   assert.ok(result.includes(`name="twitter:title" content="${customTitle}"`));
   assert.ok(result.includes(`itemprop="name" content="${customTitle}"`));
-  assert.ok(result.includes(`content="https://newcookies-menu2.vercel.app/og-share.jpg"`));
-  assert.ok(result.includes(`content="https://newcookies-menu2.vercel.app/og-logo.jpg"`));
+  assert.ok(result.includes(`content="https://newcookies-menu2.vercel.app/og-share.jpg?v=2"`));
+  assert.ok(result.includes(`content="https://newcookies-menu2.vercel.app/og-logo.jpg?v=2"`));
   assert.ok(!result.includes('%APP_PUBLIC_URL%'));
+
+  const customLogoResult = applySocialMetaToHtml(indexHtml, {
+    origin: 'https://newcookies-menu2.vercel.app',
+    title: customTitle,
+    description: customDesc,
+    shareImageUrl: 'https://newcookies-menu2.vercel.app/api/logo?v=abc123',
+    logoImageUrl: 'https://newcookies-menu2.vercel.app/api/logo?v=abc123',
+  });
+  assert.ok(
+    customLogoResult.includes(`content="https://newcookies-menu2.vercel.app/api/logo?v=abc123"`),
+  );
 });
 
 test('applySocialMetaToHtml safely escapes HTML/quote characters and handles $ replacements', () => {
@@ -45,7 +56,7 @@ test('applySocialMetaToHtml safely escapes HTML/quote characters and handles $ r
   assert.ok(result.includes(escapeHtmlAttr(maliciousTitle)));
   assert.ok(result.includes(escapeHtmlAttr(maliciousDesc)));
   assert.ok(!result.includes('<script> &'));
-  assert.ok(result.includes('https://newcookies-menu2.vercel.app/og-share.jpg'));
+  assert.ok(result.includes('https://newcookies-menu2.vercel.app/og-share.jpg?v=2'));
 });
 
 test('normalizeShareOrigin falls back to Vercel production URL and maps ais-dev to ais-pre', () => {

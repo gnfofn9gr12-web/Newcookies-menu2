@@ -7,6 +7,8 @@ export interface SocialMetaPayload {
   origin?: string;
   title?: string;
   description?: string;
+  shareImageUrl?: string;
+  logoImageUrl?: string;
 }
 
 export function escapeHtmlAttr(value: string): string {
@@ -55,6 +57,8 @@ export function applySocialMetaToHtml(html: string, payload: SocialMetaPayload):
   const origin = normalizeShareOrigin(payload.origin);
   const title = (payload.title || '').trim() || DEFAULT_SOCIAL_TITLE;
   const description = (payload.description || '').trim() || DEFAULT_SOCIAL_DESCRIPTION;
+  const shareImage = (payload.shareImageUrl || '').trim() || `${origin}/og-share.jpg?v=2`;
+  const logoImage = (payload.logoImageUrl || '').trim() || `${origin}/og-logo.jpg?v=2`;
 
   let out = html.replace(/%APP_PUBLIC_URL%/g, origin);
 
@@ -65,7 +69,7 @@ export function applySocialMetaToHtml(html: string, payload: SocialMetaPayload):
   out = replaceMetaContent(out, 'name', 'description', description);
   out = replaceMetaContent(out, 'itemprop', 'name', title);
   out = replaceMetaContent(out, 'itemprop', 'description', description);
-  out = replaceMetaContent(out, 'itemprop', 'image', `${origin}/og-share.jpg`);
+  out = replaceMetaContent(out, 'itemprop', 'image', shareImage);
 
   out = replaceMetaContent(out, 'property', 'og:url', `${origin}/`);
   out = replaceMetaContent(out, 'property', 'og:title', title);
@@ -73,7 +77,7 @@ export function applySocialMetaToHtml(html: string, payload: SocialMetaPayload):
 
   out = replaceMetaContent(out, 'name', 'twitter:title', title);
   out = replaceMetaContent(out, 'name', 'twitter:description', description);
-  out = replaceMetaContent(out, 'name', 'twitter:image', `${origin}/og-share.jpg`);
+  out = replaceMetaContent(out, 'name', 'twitter:image', shareImage);
 
   // Replace canonical URL
   out = out.replace(
@@ -81,10 +85,13 @@ export function applySocialMetaToHtml(html: string, payload: SocialMetaPayload):
     (_m, prefix) => `${prefix}"${escapeHtmlAttr(`${origin}/`)}"`,
   );
 
-  // Normalize og:image URLs (keep both og-share.jpg and og-logo.jpg pointing to live origin)
+  // Normalize og:image URLs (keep both og-share and og-logo pointing to resolved live URLs)
   out = out.replace(
-    /(<meta\b[^>]*\bproperty=["']og:image(?::secure_url)?["'][^>]*\bcontent=)(["'])[^"']*\/(og-(?:share|logo)\.jpg)\2/gi,
-    (_m, prefix, _q, fileName) => `${prefix}"${escapeHtmlAttr(`${origin}/${fileName}`)}"`,
+    /(<meta\b[^>]*\bproperty=["']og:image(?::secure_url)?["'][^>]*\bcontent=)(["'])[^"']*\/(og-(?:share|logo)\.jpg(?:\?[^"']*)?)\2/gi,
+    (_m, prefix, _q, fileName: string) => {
+      const targetUrl = fileName.startsWith('og-logo') ? logoImage : shareImage;
+      return `${prefix}"${escapeHtmlAttr(targetUrl)}"`;
+    },
   );
 
   // Update JSON-LD description & URLs safely
@@ -94,8 +101,8 @@ export function applySocialMetaToHtml(html: string, payload: SocialMetaPayload):
       try {
         const parsed = JSON.parse(rawJson) as Record<string, unknown>;
         parsed.url = `${origin}/`;
-        parsed.logo = `${origin}/og-logo.jpg`;
-        parsed.image = `${origin}/og-share.jpg`;
+        parsed.logo = logoImage;
+        parsed.image = shareImage;
         parsed.description = description;
         const safeJson = JSON.stringify(parsed).replace(/</g, '\\u003c');
         return `${openTag}${safeJson}${closeTag}`;

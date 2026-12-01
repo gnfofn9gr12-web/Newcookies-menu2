@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   FolderPlus,
+  Image as ImageIcon,
   KeyRound,
   Layers,
   ListChecks,
@@ -70,6 +71,7 @@ import {
   reorderCategories,
   reorderItemInCategory,
   sanitizeBranches,
+  sanitizeBrandLogoUrl,
   sanitizeCategoryItemsPerPage,
   sortMenuItemsDefault,
   updateCategoryEntry,
@@ -190,6 +192,8 @@ export function AdminModal({
   const [qrUrl, setQrUrl] = useState(DEFAULT_QR_URL);
   const [qrTitleDraft, setQrTitleDraft] = useState(settings.qrTitleText);
   const [qrSubtitleDraft, setQrSubtitleDraft] = useState(settings.qrSubtitleText);
+  const [brandLogoUrlDraft, setBrandLogoUrlDraft] = useState(settings.brandLogoUrl || '');
+  const [isProcessingLogo, setIsProcessingLogo] = useState(false);
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
 
@@ -211,6 +215,7 @@ export function AdminModal({
       setBranchesDraft(sanitizeBranches(settings.branches).map((b) => ({ ...b })));
       setQrTitleDraft(settings.qrTitleText);
       setQrSubtitleDraft(settings.qrSubtitleText);
+      setBrandLogoUrlDraft(settings.brandLogoUrl || '');
       setAnnouncementDraft(settings.announcementText);
       setItemsPerPageInput(
         String(clampItemsPerPage(settings.itemsPerPage, DEFAULT_ITEMS_PER_PAGE)),
@@ -631,6 +636,93 @@ export function AdminModal({
       .join(' • ') || 'المحمودية • المنشية الجديدة';
   const resolvedQrTitle = qrTitleDraft.trim();
   const resolvedQrSubtitle = qrSubtitleDraft.trim() || defaultQrBranchesLine;
+  const resolvedBrandLogo = sanitizeBrandLogoUrl(settings.brandLogoUrl) || BRAND_LOGO_DATA_URL;
+
+  const handleBrandLogoUpload = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onToast('يرجى اختيار ملف صورة صالح (PNG / WebP / JPG).', 'error');
+      return;
+    }
+    setIsProcessingLogo(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawDataUrl) {
+        setIsProcessingLogo(false);
+        onToast('تعذّر قراءة ملف الصورة.', 'error');
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 520;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const targetW = Math.max(1, Math.round((img.width || maxDim) * scale));
+          const targetH = Math.max(1, Math.round((img.height || maxDim) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('Canvas unavailable');
+          ctx.clearRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          let optimized = canvas.toDataURL('image/webp', 0.9);
+          if (!optimized.startsWith('data:image/webp')) {
+            optimized = canvas.toDataURL('image/png');
+          }
+          const safeUrl = sanitizeBrandLogoUrl(optimized);
+          if (!safeUrl) {
+            throw new Error('Invalid image output');
+          }
+          setBrandLogoUrlDraft(safeUrl);
+          onUpdateSettings({
+            ...settings,
+            brandLogoUrl: safeUrl,
+          });
+          onToast('تم تحديث شعار المحل بنجاح في الباركود والموقع ومعاينة الرابط', 'success');
+        } catch {
+          onToast('تعذّر تجهيز صورة اللوجو. جرّب صورة أخرى.', 'error');
+        } finally {
+          setIsProcessingLogo(false);
+        }
+      };
+      img.onerror = () => {
+        setIsProcessingLogo(false);
+        onToast('تعذّر تحميل ملف الصورة المختار.', 'error');
+      };
+      img.src = rawDataUrl;
+    };
+    reader.onerror = () => {
+      setIsProcessingLogo(false);
+      onToast('تعذّر قراءة ملف الصورة.', 'error');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBrandLogoUrl = () => {
+    const trimmed = brandLogoUrlDraft.trim();
+    if (!trimmed) {
+      onUpdateSettings({ ...settings, brandLogoUrl: '' });
+      onToast('تمت استعادة الشعار الافتراضي بنجاح', 'info');
+      return;
+    }
+    const safeUrl = sanitizeBrandLogoUrl(trimmed);
+    if (!safeUrl) {
+      onToast('يرجى إدخال رابط صورة صحيح يبدأ بـ https:// أو رفع صورة من الجهاز.', 'error');
+      return;
+    }
+    setBrandLogoUrlDraft(safeUrl);
+    onUpdateSettings({ ...settings, brandLogoUrl: safeUrl });
+    onToast('تم حفظ شعار المحل الجديد بنجاح', 'success');
+  };
+
+  const handleResetBrandLogo = () => {
+    setBrandLogoUrlDraft('');
+    onUpdateSettings({ ...settings, brandLogoUrl: '' });
+    onToast('تمت استعادة شعار New Cookies الافتراضي', 'info');
+  };
 
   return (
     <div
@@ -1842,11 +1934,11 @@ export function AdminModal({
                     {/* Live WhatsApp-style Preview Card */}
                     <div className="rounded-2xl bg-[#1F2C34] text-white p-3 sm:p-3.5 border border-white/10 shadow-sm">
                       <div className="flex items-center gap-3">
-                        <div className="w-16 h-16 rounded-xl bg-white border border-brandGold/50 overflow-hidden shrink-0 flex items-center justify-center p-1">
+                        <div className="w-16 h-16 rounded-xl bg-[#4C1046] border border-brandGold/70 overflow-hidden shrink-0 flex items-center justify-center p-1.5">
                           <img
-                            src={BRAND_LOGO_DATA_URL}
+                            src={resolvedBrandLogo}
                             alt="معاينة شعار New Cookies"
-                            className="w-full h-full object-contain scale-125"
+                            className="w-full h-full object-contain"
                           />
                         </div>
                         <div className="min-w-0 flex-1 space-y-0.5 text-right">
@@ -2471,6 +2563,87 @@ export function AdminModal({
                       </div>
                     </div>
 
+                    {/* Brand Logo Editor (Applies to QR Card, Top-Right Header, Cover & Link Preview) */}
+                    <div className="rounded-2xl bg-white/80 border border-brandGold/30 p-3.5 sm:p-4 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="text-xs sm:text-sm font-bold text-brandPurple flex items-center gap-2">
+                          <ImageIcon className="w-4 h-4 text-brandGold-dark" />
+                          <span>تعديل شعار المحل (اللوجو)</span>
+                        </div>
+                        <span className="text-[11px] text-plumText/65">
+                          يتحدّث تلقائياً فوق الباركود، الشعار أعلى اليمين، الغلاف، ومعاينة الرابط
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-center gap-3.5">
+                        <div className="qr-card-surface w-28 h-20 rounded-2xl border-2 border-brandGold/80 p-2 flex items-center justify-center shrink-0 shadow-sm">
+                          <img
+                            id="admin-logo-preview-img"
+                            src={resolvedBrandLogo}
+                            alt="معاينة شعار المحل الحالي"
+                            className="max-w-full max-h-full object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.35)]"
+                          />
+                        </div>
+
+                        <div className="flex-1 w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="px-3.5 py-2 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                              <Upload className="w-3.5 h-3.5 text-brandGold" />
+                              <span>
+                                {isProcessingLogo ? 'جاري تجهيز الصورة...' : 'رفع لوجو جديد من الجهاز'}
+                              </span>
+                              <input
+                                id="admin-logo-file-input"
+                                type="file"
+                                accept="image/png,image/webp,image/jpeg,image/gif"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  handleBrandLogoUpload(f);
+                                }}
+                              />
+                            </label>
+
+                            <button
+                              type="button"
+                              id="admin-reset-logo-btn"
+                              onClick={handleResetBrandLogo}
+                              className="px-3 py-2 rounded-xl bg-cream hover:bg-creamDark border border-brandGold/40 text-brandPurple text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>استعادة اللوجو الافتراضي</span>
+                            </button>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                              id="admin-logo-url-input"
+                              type="text"
+                              value={
+                                brandLogoUrlDraft.startsWith('data:image/')
+                                  ? ''
+                                  : brandLogoUrlDraft
+                              }
+                              onChange={(e) => setBrandLogoUrlDraft(e.target.value)}
+                              dir="ltr"
+                              placeholder="أو الصق رابط صورة مباشر https://..."
+                              aria-label="رابط صورة شعار المحل"
+                              className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-brandGold/35 text-xs font-num text-plumText"
+                            />
+                            <button
+                              type="button"
+                              id="admin-save-logo-url-btn"
+                              onClick={handleSaveBrandLogoUrl}
+                              className="px-3.5 py-1.5 rounded-xl bg-brandGold hover:bg-brandGold-light text-brandPurple-deep text-xs font-bold transition-colors cursor-pointer shrink-0"
+                            >
+                              حفظ الرابط
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
                     {/* Printable Stage (prints ONLY this clean card with exact plum & gold colors) */}
                     <div
                       id="qr-print-stage"
@@ -2478,19 +2651,20 @@ export function AdminModal({
                     >
                       <div
                         id="qr-print-card"
-                        className="qr-card-surface w-[310px] sm:w-[348px] rounded-[30px] border-[3px] border-brandGold px-5 sm:px-6 pt-6 pb-8 shadow-[0_22px_50px_-14px_rgba(36,11,35,0.45)] flex flex-col items-center text-center"
+                        className="qr-card-surface w-[310px] sm:w-[348px] rounded-[30px] border-[3px] border-brandGold px-5 sm:px-6 pt-5 pb-8 shadow-[0_22px_50px_-14px_rgba(36,11,35,0.45)] flex flex-col items-center text-center"
                       >
-                        {/* Top New Cookies White Rounded Logo Badge */}
-                        <div className="w-[128px] h-[82px] sm:w-[138px] sm:h-[88px] rounded-[22px] bg-white border-[2.5px] border-brandGold flex items-center justify-center overflow-hidden shadow-sm">
+                        {/* Top New Cookies Transparent Logo directly on Royal Plum Background */}
+                        <div className="w-[186px] sm:w-[208px] h-[112px] sm:h-[124px] flex items-center justify-center">
                           <img
-                            src={BRAND_LOGO_DATA_URL}
+                            id="qr-card-logo-img"
+                            src={resolvedBrandLogo}
                             alt="شعار New Cookies"
-                            className="w-full h-full object-contain scale-[1.52]"
+                            className="max-w-full max-h-full object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.32)]"
                           />
                         </div>
 
                         {/* Live QR Code inside Crisp White Rounded Square */}
-                        <div className="mt-5 w-[216px] h-[216px] sm:w-[236px] sm:h-[236px] rounded-[26px] bg-white p-3.5 sm:p-4 flex items-center justify-center shadow-sm">
+                        <div className="mt-4 w-[216px] h-[216px] sm:w-[236px] sm:h-[236px] rounded-[26px] bg-white p-3.5 sm:p-4 flex items-center justify-center shadow-sm">
                           <img
                             id="qr-card-image"
                             src={`https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&color=000000&bgcolor=FFFFFF&data=${encodeURIComponent(safeQrUrl)}`}
@@ -2604,40 +2778,34 @@ export function AdminModal({
                                 img.src = src;
                               });
 
-                            // Top Logo White Rounded Box
-                            const logoBoxW = 390;
-                            const logoBoxH = 250;
-                            const logoBoxX = (W - logoBoxW) / 2;
-                            const logoBoxY = pad + 88;
-                            drawRoundedRect(logoBoxX, logoBoxY, logoBoxW, logoBoxH, 62);
-                            ctx.fillStyle = '#FFFFFF';
-                            ctx.fill();
-                            ctx.lineWidth = 7;
-                            ctx.strokeStyle = '#D4A373';
-                            ctx.stroke();
-
-                            const logoImg = await loadImg(BRAND_LOGO_DATA_URL);
-                            ctx.save();
-                            drawRoundedRect(logoBoxX + 6, logoBoxY + 6, logoBoxW - 12, logoBoxH - 12, 56);
-                            ctx.clip();
-                            const logoDraw = 290;
+                            // Top Transparent Brand Logo directly on Plum Card (no white box)
+                            const logoAreaY = pad + 54;
+                            const logoMaxW = 540;
+                            const logoMaxH = 315;
+                            let logoImg: HTMLImageElement;
+                            try {
+                              const isRemote = /^https?:\/\//i.test(resolvedBrandLogo);
+                              logoImg = await loadImg(resolvedBrandLogo, isRemote);
+                            } catch {
+                              logoImg = await loadImg(BRAND_LOGO_DATA_URL);
+                            }
+                            const imgW = logoImg.naturalWidth || logoImg.width || logoMaxW;
+                            const imgH = logoImg.naturalHeight || logoImg.height || logoMaxH;
+                            const fitScale = Math.min(logoMaxW / imgW, logoMaxH / imgH);
+                            const drawW = imgW * fitScale;
+                            const drawH = imgH * fitScale;
                             ctx.drawImage(
                               logoImg,
-                              16,
-                              16,
-                              logoImg.width - 32,
-                              logoImg.height - 32,
-                              (W - logoDraw) / 2,
-                              logoBoxY + (logoBoxH - logoDraw) / 2,
-                              logoDraw,
-                              logoDraw,
+                              (W - drawW) / 2,
+                              logoAreaY + (logoMaxH - drawH) / 2,
+                              drawW,
+                              drawH,
                             );
-                            ctx.restore();
 
                             // Center White Rounded QR Box
                             const qrBoxSize = 680;
                             const qrBoxX = (W - qrBoxSize) / 2;
-                            const qrBoxY = logoBoxY + logoBoxH + 74;
+                            const qrBoxY = logoAreaY + logoMaxH + 46;
                             drawRoundedRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 76);
                             ctx.fillStyle = '#FFFFFF';
                             ctx.fill();

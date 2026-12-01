@@ -81,6 +81,7 @@ export interface StoreSettings {
   branches: StoreBranch[];
   qrTitleText: string;
   qrSubtitleText: string;
+  brandLogoUrl: string;
   openHour: number;
   closeHour: number;
   itemsPerPage: number;
@@ -110,6 +111,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   branches: DEFAULT_BRANCHES.map((b) => ({ ...b })),
   qrTitleText: DEFAULT_QR_TITLE_TEXT,
   qrSubtitleText: '',
+  brandLogoUrl: '',
   openHour: 9,
   closeHour: 24,
   itemsPerPage: DEFAULT_ITEMS_PER_PAGE,

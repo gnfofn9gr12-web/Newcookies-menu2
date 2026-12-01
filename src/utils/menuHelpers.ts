@@ -785,3 +785,16 @@ export function updateMenuItemEntry(
   const sorted = categoryChanged ? sortMenuItemsDefault(rawUpdated, categories) : rawUpdated;
   return { ok: true, items: sorted, item: updatedItem, categoryChanged };
 }
+
+export function sanitizeBrandLogoUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\/\S+$/i.test(trimmed)) return trimmed;
+  if (/^\/(?!\/)[^\s"'<>]+$/.test(trimmed)) return trimmed;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+

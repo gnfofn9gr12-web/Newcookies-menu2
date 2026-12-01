@@ -37,20 +37,44 @@ function replaceMetaContent(
   return html.replace(pattern, (_match, prefix) => `${prefix}"${escapedContent}"`);
 }
 
+function computeShortHash(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
 function injectMeta(
   html: string,
   origin: string,
   shareUrl: string,
   title: string,
   description: string,
+  brandLogoUrl: string,
 ): string {
+  let shareImage = `${origin}/og-share.jpg?v=2`;
+  let logoImage = `${origin}/og-logo.jpg?v=2`;
+
+  if (brandLogoUrl) {
+    if (/^https?:\/\/\S+$/i.test(brandLogoUrl)) {
+      shareImage = brandLogoUrl;
+      logoImage = brandLogoUrl;
+    } else if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(brandLogoUrl)) {
+      const ver = computeShortHash(brandLogoUrl);
+      shareImage = `${origin}/api/logo?v=${ver}`;
+      logoImage = `${origin}/api/logo?v=${ver}`;
+    }
+  }
+
   let out = html.replace(/%APP_PUBLIC_URL%/g, origin);
 
   out = out.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtmlText(title)}</title>`);
   out = replaceMetaContent(out, 'name', 'description', description);
   out = replaceMetaContent(out, 'itemprop', 'name', title);
   out = replaceMetaContent(out, 'itemprop', 'description', description);
-  out = replaceMetaContent(out, 'itemprop', 'image', `${origin}/og-share.jpg`);
+  out = replaceMetaContent(out, 'itemprop', 'image', shareImage);
 
   out = replaceMetaContent(out, 'property', 'og:url', shareUrl);
   out = replaceMetaContent(out, 'property', 'og:title', title);
@@ -58,7 +82,7 @@ function injectMeta(
 
   out = replaceMetaContent(out, 'name', 'twitter:title', title);
   out = replaceMetaContent(out, 'name', 'twitter:description', description);
-  out = replaceMetaContent(out, 'name', 'twitter:image', `${origin}/og-share.jpg`);
+  out = replaceMetaContent(out, 'name', 'twitter:image', shareImage);
 
   out = out.replace(
     /(<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=)(["'])[^"']*\2/i,
@@ -66,8 +90,11 @@ function injectMeta(
   );
 
   out = out.replace(
-    /(<meta\b[^>]*\bproperty=["']og:image(?::secure_url)?["'][^>]*\bcontent=)(["'])[^"']*\/(og-(?:share|logo)\.jpg)\2/gi,
-    (_m, prefix, _q, fileName) => `${prefix}"${escapeHtmlAttr(`${origin}/${fileName}`)}"`,
+    /(<meta\b[^>]*\bproperty=["']og:image(?::secure_url)?["'][^>]*\bcontent=)(["'])[^"']*\/(og-(?:share|logo)\.jpg(?:\?[^"']*)?)\2/gi,
+    (_m, prefix, _q, fileName: string) => {
+      const targetUrl = fileName.startsWith('og-logo') ? logoImage : shareImage;
+      return `${prefix}"${escapeHtmlAttr(targetUrl)}"`;
+    },
   );
 
   out = out.replace(
@@ -76,8 +103,8 @@ function injectMeta(
       try {
         const parsed = JSON.parse(rawJson) as Record<string, unknown>;
         parsed.url = `${origin}/`;
-        parsed.logo = `${origin}/og-logo.jpg`;
-        parsed.image = `${origin}/og-share.jpg`;
+        parsed.logo = logoImage;
+        parsed.image = shareImage;
         parsed.description = description;
         const safeJson = JSON.stringify(parsed).replace(/</g, '\\u003c');
         return `${openTag}${safeJson}${closeTag}`;
@@ -90,7 +117,11 @@ function injectMeta(
   return out;
 }
 
-async function fetchStoreShareMeta(): Promise<{ title: string; description: string }> {
+async function fetchStoreShareMeta(): Promise<{
+  title: string;
+  description: string;
+  brandLogoUrl: string;
+}> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
   try {
@@ -99,7 +130,7 @@ async function fetchStoreShareMeta(): Promise<{ title: string; description: stri
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) {
-      return { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION };
+      return { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, brandLogoUrl: '' };
     }
     const data = (await res.json()) as Record<string, unknown> | null;
     const title =
@@ -110,9 +141,13 @@ async function fetchStoreShareMeta(): Promise<{ title: string; description: stri
       data && typeof data.shareDescription === 'string' && data.shareDescription.trim()
         ? data.shareDescription.trim()
         : DEFAULT_DESCRIPTION;
-    return { title, description };
+    const brandLogoUrl =
+      data && typeof data.brandLogoUrl === 'string' && data.brandLogoUrl.trim()
+        ? data.brandLogoUrl.trim()
+        : '';
+    return { title, description, brandLogoUrl };
   } catch {
-    return { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION };
+    return { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, brandLogoUrl: '' };
   } finally {
     clearTimeout(timer);
   }
@@ -169,7 +204,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const shareUrl = resolveShareUrl(req, origin);
   try {
     const [rawHtml, meta] = await Promise.all([loadIndexHtml(origin), fetchStoreShareMeta()]);
-    const renderedHtml = injectMeta(rawHtml, origin, shareUrl, meta.title, meta.description);
+    const renderedHtml = injectMeta(
+      rawHtml,
+      origin,
+      shareUrl,
+      meta.title,
+      meta.description,
+      meta.brandLogoUrl,
+    );
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');

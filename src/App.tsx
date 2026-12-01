@@ -10,6 +10,7 @@ import {
   findSpreadIndexForPage,
   normalizeRedHearts,
   planDesktopFlip,
+  sanitizeBrandLogoUrl,
   type FlipDirection,
 } from './utils/menuHelpers';
 import {
@@ -483,11 +484,12 @@ export default function App() {
             className="flex items-center gap-2.5 text-right group shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brandGold rounded-xl cursor-pointer"
             aria-label="العودة لغلاف كتاب New Cookies"
           >
-            <div className="h-10 w-14 sm:h-11 sm:w-16 rounded-xl bg-white p-0.5 border border-brandGold/80 shadow flex items-center justify-center overflow-hidden shrink-0">
+            <div className="h-11 sm:h-12 w-auto max-w-[92px] sm:max-w-[108px] flex items-center justify-center shrink-0">
               <img
-                src={BRAND_LOGO_DATA_URL}
+                id="header-brand-logo"
+                src={sanitizeBrandLogoUrl(settings.brandLogoUrl) || BRAND_LOGO_DATA_URL}
                 alt="شعار New Cookies"
-                className="w-full h-full object-contain scale-[1.35]"
+                className="h-full w-auto max-w-full object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-transform duration-200 group-hover:scale-[1.04]"
               />
             </div>
             <div className="leading-tight">

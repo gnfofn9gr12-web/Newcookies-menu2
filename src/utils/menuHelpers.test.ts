@@ -22,6 +22,7 @@ import {
   reorderItemInCategory,
   resolveBranchMapUrl,
   sanitizeBranches,
+  sanitizeBrandLogoUrl,
   splitHeartEmojiSegments,
   updateCategoryEntry,
   updateMenuItemEntry,
@@ -300,4 +301,13 @@ test('branch sanitization, Google Maps URL resolution, and tel href normalizatio
     assert.equal(movedCat.categoryChanged, true);
     assert.equal(movedCat.item.category, 'chocolate');
   }
+
+  assert.equal(sanitizeBrandLogoUrl('https://example.com/logo.png'), 'https://example.com/logo.png');
+  assert.equal(sanitizeBrandLogoUrl('/brand-logo.png'), '/brand-logo.png');
+  assert.equal(
+    sanitizeBrandLogoUrl('data:image/webp;base64,UklGRh4AAABXRUJQ'),
+    'data:image/webp;base64,UklGRh4AAABXRUJQ',
+  );
+  assert.equal(sanitizeBrandLogoUrl('javascript:alert(1)'), '');
+  assert.equal(sanitizeBrandLogoUrl('data:text/html;base64,PHNjcmlwdD4='), '');
 });

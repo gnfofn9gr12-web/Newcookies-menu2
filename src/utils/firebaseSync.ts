@@ -40,6 +40,7 @@ import {
   clampItemsPerPage,
   normalizeItemStatus,
   sanitizeBranches,
+  sanitizeBrandLogoUrl,
   sanitizeCategoryItemsPerPage,
   sortMenuItemsDefault,
 } from './menuHelpers';
@@ -304,6 +305,10 @@ export function mergeSettingsPatch(base: StoreSettings, patch: unknown): StoreSe
     qrTitleText: typeof rec.qrTitleText === 'string' ? rec.qrTitleText : base.qrTitleText,
     qrSubtitleText:
       typeof rec.qrSubtitleText === 'string' ? rec.qrSubtitleText : base.qrSubtitleText,
+    brandLogoUrl:
+      typeof rec.brandLogoUrl === 'string'
+        ? sanitizeBrandLogoUrl(rec.brandLogoUrl)
+        : sanitizeBrandLogoUrl(base.brandLogoUrl),
     openHour:
       rec.openHour !== undefined && rec.openHour !== null
         ? clampHour(rec.openHour, base.openHour, false)
@@ -424,6 +429,7 @@ function buildSettingsSnapshot(settings: StoreSettings): StoreSettings {
     branches: sanitizeBranches(settings.branches),
     qrTitleText: settings.qrTitleText,
     qrSubtitleText: settings.qrSubtitleText,
+    brandLogoUrl: sanitizeBrandLogoUrl(settings.brandLogoUrl),
     openHour: settings.openHour,
     closeHour: settings.closeHour,
     itemsPerPage: clampItemsPerPage(settings.itemsPerPage, 10),
