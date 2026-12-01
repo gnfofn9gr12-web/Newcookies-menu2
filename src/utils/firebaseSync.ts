@@ -301,6 +301,9 @@ export function mergeSettingsPatch(base: StoreSettings, patch: unknown): StoreSe
       typeof rec.contactPhone === 'string' ? rec.contactPhone : base.contactPhone,
     branches:
       rec.branches !== undefined ? sanitizeBranches(rec.branches) : sanitizeBranches(base.branches),
+    qrTitleText: typeof rec.qrTitleText === 'string' ? rec.qrTitleText : base.qrTitleText,
+    qrSubtitleText:
+      typeof rec.qrSubtitleText === 'string' ? rec.qrSubtitleText : base.qrSubtitleText,
     openHour:
       rec.openHour !== undefined && rec.openHour !== null
         ? clampHour(rec.openHour, base.openHour, false)
@@ -419,6 +422,8 @@ function buildSettingsSnapshot(settings: StoreSettings): StoreSettings {
     contactPhoneLabel: settings.contactPhoneLabel,
     contactPhone: (settings.contactPhone || '').trim() || DEFAULT_CONTACT_PHONE,
     branches: sanitizeBranches(settings.branches),
+    qrTitleText: settings.qrTitleText,
+    qrSubtitleText: settings.qrSubtitleText,
     openHour: settings.openHour,
     closeHour: settings.closeHour,
     itemsPerPage: clampItemsPerPage(settings.itemsPerPage, 10),

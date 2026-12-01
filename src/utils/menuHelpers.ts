@@ -741,3 +741,47 @@ export function updateCategoryEntry(
   const nextCategories = categories.map((c) => (c.id === categoryId ? updatedCat : c));
   return { ok: true, categories: nextCategories, category: updatedCat };
 }
+
+export function updateMenuItemEntry(
+  items: MenuItem[],
+  categories: MenuCategory[],
+  itemId: string,
+  patch: { name?: string; category?: string; isByWeight?: boolean },
+):
+  | { ok: true; items: MenuItem[]; item: MenuItem; categoryChanged: boolean }
+  | { ok: false; error: string } {
+  const idx = items.findIndex((i) => i.id === itemId);
+  if (idx < 0) {
+    return { ok: false, error: 'الصنف غير موجود.' };
+  }
+
+  const current = items[idx];
+  const nextName =
+    patch.name !== undefined ? String(patch.name).trim() : current.name;
+  if (!nextName) {
+    return { ok: false, error: 'يرجى إدخال اسم الصنف.' };
+  }
+
+  const validCatIds = new Set(categories.map((c) => c.id));
+  const nextCategory =
+    patch.category !== undefined && validCatIds.has(patch.category)
+      ? patch.category
+      : current.category;
+  const categoryChanged = nextCategory !== current.category;
+
+  const updatedItem: MenuItem = {
+    ...current,
+    name: nextName,
+    category: nextCategory,
+    isByWeight: patch.isByWeight !== undefined ? Boolean(patch.isByWeight) : current.isByWeight,
+  };
+
+  if (categoryChanged) {
+    const targetCount = items.filter((i) => i.category === nextCategory).length;
+    updatedItem.sortOrder = targetCount + 1;
+  }
+
+  const rawUpdated = items.map((i) => (i.id === itemId ? updatedItem : i));
+  const sorted = categoryChanged ? sortMenuItemsDefault(rawUpdated, categories) : rawUpdated;
+  return { ok: true, items: sorted, item: updatedItem, categoryChanged };
+}

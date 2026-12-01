@@ -24,6 +24,7 @@ import {
   sanitizeBranches,
   splitHeartEmojiSegments,
   updateCategoryEntry,
+  updateMenuItemEntry,
 } from './menuHelpers.ts';
 
 test('buildBookPages paginates full catalog with cover, categories, and contact back cover', () => {
@@ -274,4 +275,29 @@ test('branch sanitization, Google Maps URL resolution, and tel href normalizatio
 
   assert.equal(normalizeTelHref('012 0005-1912'), 'tel:01200051912');
   assert.equal(normalizeTelHref('+20 100 123 4567'), 'tel:+201001234567');
+
+  const items = buildDefaultBookMenu();
+  const badRename = updateMenuItemEntry(items, DEFAULT_CATEGORIES, 'item_1', { name: '   ' });
+  assert.equal(badRename.ok, false);
+
+  const renamed = updateMenuItemEntry(items, DEFAULT_CATEGORIES, 'item_1', {
+    name: 'ميني بوكس فاخر',
+    isByWeight: true,
+  });
+  assert.equal(renamed.ok, true);
+  if (renamed.ok) {
+    assert.equal(renamed.categoryChanged, false);
+    assert.equal(renamed.item.name, 'ميني بوكس فاخر');
+    assert.equal(renamed.item.isByWeight, true);
+  }
+
+  const movedCat = updateMenuItemEntry(items, DEFAULT_CATEGORIES, 'item_1', {
+    name: 'ميني بوكس شوكولاتة',
+    category: 'chocolate',
+  });
+  assert.equal(movedCat.ok, true);
+  if (movedCat.ok) {
+    assert.equal(movedCat.categoryChanged, true);
+    assert.equal(movedCat.item.category, 'chocolate');
+  }
 });

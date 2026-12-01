@@ -45,6 +45,7 @@ import {
   DEFAULT_HEADER_SUBTITLE,
   DEFAULT_HERO_DESCRIPTION,
   DEFAULT_ITEMS_PER_PAGE,
+  DEFAULT_QR_TITLE_TEXT,
   DEFAULT_SHARE_DESCRIPTION,
   DEFAULT_SHARE_TITLE,
   MAX_ITEMS_PER_PAGE,
@@ -72,6 +73,7 @@ import {
   sanitizeCategoryItemsPerPage,
   sortMenuItemsDefault,
   updateCategoryEntry,
+  updateMenuItemEntry,
 } from '../utils/menuHelpers';
 import {
   firebaseSignInAdmin,
@@ -142,6 +144,10 @@ export function AdminModal({
   const [newItemCat, setNewItemCat] = useState(categories[0]?.id || 'bakery');
   const [newItemPrice, setNewItemPrice] = useState('');
   const [newItemByWeight, setNewItemByWeight] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editItemNameDraft, setEditItemNameDraft] = useState('');
+  const [editItemCatDraft, setEditItemCatDraft] = useState('');
+  const [editItemByWeightDraft, setEditItemByWeightDraft] = useState(false);
 
   // Categories tab
   const [newCatName, setNewCatName] = useState('');
@@ -182,6 +188,8 @@ export function AdminModal({
   const [bulkCat, setBulkCat] = useState('all');
   const [bulkPct, setBulkPct] = useState('');
   const [qrUrl, setQrUrl] = useState(DEFAULT_QR_URL);
+  const [qrTitleDraft, setQrTitleDraft] = useState(settings.qrTitleText);
+  const [qrSubtitleDraft, setQrSubtitleDraft] = useState(settings.qrSubtitleText);
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
 
@@ -201,6 +209,8 @@ export function AdminModal({
       setContactPhoneLabelDraft(settings.contactPhoneLabel);
       setContactPhoneDraft(settings.contactPhone);
       setBranchesDraft(sanitizeBranches(settings.branches).map((b) => ({ ...b })));
+      setQrTitleDraft(settings.qrTitleText);
+      setQrSubtitleDraft(settings.qrSubtitleText);
       setAnnouncementDraft(settings.announcementText);
       setItemsPerPageInput(
         String(clampItemsPerPage(settings.itemsPerPage, DEFAULT_ITEMS_PER_PAGE)),
@@ -614,11 +624,13 @@ export function AdminModal({
   const safeQrUrl = /^https?:\/\//i.test(qrUrl.trim())
     ? qrUrl.trim()
     : DEFAULT_QR_URL;
-  const qrBranchesLine =
+  const defaultQrBranchesLine =
     sanitizeBranches(settings.branches)
       .map((b) => b.name.trim())
       .filter(Boolean)
       .join(' • ') || 'المحمودية • المنشية الجديدة';
+  const resolvedQrTitle = qrTitleDraft.trim();
+  const resolvedQrSubtitle = qrSubtitleDraft.trim() || defaultQrBranchesLine;
 
   return (
     <div
@@ -979,8 +991,36 @@ export function AdminModal({
                           const posInfo = catOrderMap.get(item.id) || { pos: 1, total: 1 };
                           const status = normalizeItemStatus(item);
                           const statusMeta = getStatusMeta(status);
+                          const isEditingItem = editingItemId === item.id;
+
+                          const startItemEdit = () => {
+                            setEditingItemId(item.id);
+                            setEditItemNameDraft(item.name);
+                            setEditItemCatDraft(item.category);
+                            setEditItemByWeightDraft(Boolean(item.isByWeight));
+                          };
+
+                          const saveItemEdit = () => {
+                            const res = updateMenuItemEntry(menuItems, categories, item.id, {
+                              name: normalizeRedHearts(editItemNameDraft),
+                              category: editItemCatDraft,
+                              isByWeight: editItemByWeightDraft,
+                            });
+                            if (!res.ok) {
+                              onToast(res.error, 'error');
+                              return;
+                            }
+                            onUpdateCatalog(
+                              categories,
+                              res.items,
+                              res.categoryChanged ? undefined : res.item,
+                            );
+                            setEditingItemId(null);
+                            onToast(`تم تحديث صنف «${res.item.name}» بنجاح`, 'success');
+                          };
+
                           return (
-                            <tr key={item.id} className="hover:bg-cream/60">
+                            <tr key={item.id} data-item-row={item.id} className="hover:bg-cream/60">
                               <td className="py-2 px-3 whitespace-nowrap">
                                 <div className="flex items-center gap-1">
                                   <button
@@ -1013,17 +1053,83 @@ export function AdminModal({
                                 </div>
                               </td>
                               <td className="py-2 px-3">
-                                <div className="font-bold text-plumText">{item.name}</div>
-                                <div className="text-[11px] text-plumText/60">
-                                  {catMap[item.category] || item.category}
-                                  {item.isByWeight ? ' · بالوزن' : ''}
-                                  {itemPageMap[item.id] ? (
-                                    <span className="font-num text-brandGold-dark font-semibold">
-                                      {' '}
-                                      · صفحة {itemPageMap[item.id]}
-                                    </span>
-                                  ) : null}
-                                </div>
+                                {isEditingItem ? (
+                                  <div className="space-y-2 min-w-[200px]">
+                                    <input
+                                      id="edit-item-name-input"
+                                      type="text"
+                                      value={editItemNameDraft}
+                                      onChange={(e) => setEditItemNameDraft(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          saveItemEdit();
+                                        } else if (e.key === 'Escape') {
+                                          e.stopPropagation();
+                                          setEditingItemId(null);
+                                        }
+                                      }}
+                                      placeholder="اسم الصنف..."
+                                      className="emoji-safe-input w-full px-2.5 py-1.5 rounded-lg bg-cream/70 border border-brandPurple/40 text-xs sm:text-sm font-bold text-plumText"
+                                    />
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <select
+                                        id="edit-item-cat-select"
+                                        value={editItemCatDraft}
+                                        onChange={(e) => setEditItemCatDraft(e.target.value)}
+                                        className="px-2 py-1 rounded-lg bg-white border border-brandGold/35 text-[11px] font-bold text-brandPurple"
+                                      >
+                                        {categories.map((c) => (
+                                          <option key={c.id} value={c.id}>
+                                            {c.name}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <label className="flex items-center gap-1 text-[11px] font-bold text-plumText/80 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          checked={editItemByWeightDraft}
+                                          onChange={(e) =>
+                                            setEditItemByWeightDraft(e.target.checked)
+                                          }
+                                          className="rounded accent-brandPurple"
+                                        />
+                                        <span>بالوزن</span>
+                                      </label>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        id="save-item-edit-btn"
+                                        onClick={saveItemEdit}
+                                        className="px-3 py-1 rounded-lg bg-brandPurple hover:bg-brandPurple-dark text-white text-[11px] font-bold cursor-pointer"
+                                      >
+                                        حفظ الاسم
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingItemId(null)}
+                                        className="px-2.5 py-1 rounded-lg bg-cream hover:bg-creamDark text-plumText/75 text-[11px] font-bold cursor-pointer"
+                                      >
+                                        إلغاء
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <div className="font-bold text-plumText">{item.name}</div>
+                                    <div className="text-[11px] text-plumText/60">
+                                      {catMap[item.category] || item.category}
+                                      {item.isByWeight ? ' · بالوزن' : ''}
+                                      {itemPageMap[item.id] ? (
+                                        <span className="font-num text-brandGold-dark font-semibold">
+                                          {' '}
+                                          · صفحة {itemPageMap[item.id]}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  </>
+                                )}
                               </td>
                               <td className="py-2 px-3">
                                 <input
@@ -1051,6 +1157,22 @@ export function AdminModal({
                               </td>
                               <td className="py-2 px-3">
                                 <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    data-edit-item-btn={item.id}
+                                    onClick={() =>
+                                      isEditingItem ? setEditingItemId(null) : startItemEdit()
+                                    }
+                                    title="تعديل اسم الصنف والقسم"
+                                    aria-label={`تعديل اسم صنف ${item.name}`}
+                                    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                                      isEditingItem
+                                        ? 'bg-brandPurple text-white'
+                                        : 'bg-cream hover:bg-brandGold/30 text-brandPurple'
+                                    }`}
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleToggleBestseller(item.id)}
@@ -1180,7 +1302,7 @@ export function AdminModal({
                                 }`}
                               >
                                 <Pencil className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline">تعديل</span>
+                                <span>تعديل</span>
                               </button>
                               <button
                                 type="button"
@@ -2257,15 +2379,97 @@ export function AdminModal({
                       </div>
                     </div>
 
-                    <input
-                      id="qr-url-input"
-                      type="url"
-                      value={qrUrl}
-                      onChange={(e) => setQrUrl(e.target.value)}
-                      dir="ltr"
-                      aria-label="رابط المنيو لرمز QR"
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm font-num text-plumText"
-                    />
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="qr-url-input"
+                          className="block text-xs font-bold text-brandPurple"
+                        >
+                          رابط المنيو داخل الباركود
+                        </label>
+                        <input
+                          id="qr-url-input"
+                          type="url"
+                          value={qrUrl}
+                          onChange={(e) => setQrUrl(e.target.value)}
+                          dir="ltr"
+                          aria-label="رابط المنيو لرمز QR"
+                          className="w-full px-3.5 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm font-num text-plumText"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="qr-title-input"
+                            className="block text-xs font-bold text-brandPurple"
+                          >
+                            العبارة الرئيسية أسفل الباركود
+                          </label>
+                          <input
+                            id="qr-title-input"
+                            type="text"
+                            value={qrTitleDraft}
+                            onChange={(e) => setQrTitleDraft(e.target.value)}
+                            placeholder={DEFAULT_QR_TITLE_TEXT}
+                            className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="qr-subtitle-input"
+                            className="block text-xs font-bold text-brandPurple"
+                          >
+                            السطر الفرعي أسفل الباركود (اتركه فارغاً لعرض الفروع تلقائياً)
+                          </label>
+                          <input
+                            id="qr-subtitle-input"
+                            type="text"
+                            value={qrSubtitleDraft}
+                            onChange={(e) => setQrSubtitleDraft(e.target.value)}
+                            placeholder={defaultQrBranchesLine}
+                            className="emoji-safe-input w-full px-3 py-2 rounded-xl bg-white border border-brandGold/35 text-xs sm:text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          id="admin-save-qr-texts-btn"
+                          onClick={() => {
+                            const nextTitle = qrTitleDraft.trim();
+                            const nextSubtitle = qrSubtitleDraft.trim();
+                            onUpdateSettings({
+                              ...settings,
+                              qrTitleText: nextTitle,
+                              qrSubtitleText: nextSubtitle,
+                            });
+                            onToast('تم حفظ النصوص أسفل الباركود بنجاح', 'success');
+                          }}
+                          className="px-4 py-1.5 rounded-xl bg-brandPurple hover:bg-brandPurple-dark text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          حفظ نصوص الباركود
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQrTitleDraft(DEFAULT_QR_TITLE_TEXT);
+                            setQrSubtitleDraft('');
+                            onUpdateSettings({
+                              ...settings,
+                              qrTitleText: DEFAULT_QR_TITLE_TEXT,
+                              qrSubtitleText: '',
+                            });
+                            onToast('تمت استعادة نصوص الباركود الافتراضية', 'info');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-white border border-brandGold/35 hover:bg-creamDark text-brandPurple text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          افتراضي
+                        </button>
+                      </div>
+                    </div>
 
                     {/* Printable Stage (prints ONLY this clean card with exact plum & gold colors) */}
                     <div
@@ -2296,14 +2500,24 @@ export function AdminModal({
                           />
                         </div>
 
-                        {/* Bottom Arabic Callout & Branches */}
+                        {/* Bottom Arabic Callout & Subtitle */}
                         <div className="mt-6 space-y-2.5 w-full">
-                          <div className="font-body text-[15px] sm:text-[16.5px] font-bold text-brandGold-light leading-snug whitespace-nowrap">
-                            امسح الكود لتصفح المنيو والأسعار
-                          </div>
-                          <div className="font-body text-xs sm:text-[13.5px] font-medium text-brandGold-light/80">
-                            {qrBranchesLine}
-                          </div>
+                          {resolvedQrTitle && (
+                            <div
+                              id="qr-card-title-text"
+                              className="font-body text-[15px] sm:text-[16.5px] font-bold text-brandGold-light leading-snug break-words"
+                            >
+                              {resolvedQrTitle}
+                            </div>
+                          )}
+                          {resolvedQrSubtitle && (
+                            <div
+                              id="qr-card-subtitle-text"
+                              className="font-body text-xs sm:text-[13.5px] font-medium text-brandGold-light/80 break-words"
+                            >
+                              {resolvedQrSubtitle}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2442,20 +2656,26 @@ export function AdminModal({
                             // Bottom Arabic Copy
                             ctx.textAlign = 'center';
                             ctx.direction = 'rtl';
-                            ctx.fillStyle = '#EAD0B3';
-                            ctx.font = '700 54px "Tajawal", sans-serif';
-                            ctx.fillText(
-                              'امسح الكود لتصفح المنيو والأسعار',
-                              W / 2,
-                              qrBoxY + qrBoxSize + 115,
-                            );
-                            ctx.fillStyle = 'rgba(234, 208, 179, 0.82)';
-                            ctx.font = '500 38px "Tajawal", sans-serif';
-                            ctx.fillText(
-                              qrBranchesLine,
-                              W / 2,
-                              qrBoxY + qrBoxSize + 190,
-                            );
+                            if (resolvedQrTitle) {
+                              ctx.fillStyle = '#EAD0B3';
+                              ctx.font = '700 54px "Tajawal", sans-serif';
+                              ctx.fillText(
+                                resolvedQrTitle,
+                                W / 2,
+                                qrBoxY + qrBoxSize + 115,
+                                W - 160,
+                              );
+                            }
+                            if (resolvedQrSubtitle) {
+                              ctx.fillStyle = 'rgba(234, 208, 179, 0.82)';
+                              ctx.font = '500 38px "Tajawal", sans-serif';
+                              ctx.fillText(
+                                resolvedQrSubtitle,
+                                W / 2,
+                                qrBoxY + qrBoxSize + (resolvedQrTitle ? 190 : 140),
+                                W - 160,
+                              );
+                            }
 
                             const link = document.createElement('a');
                             link.href = canvas.toDataURL('image/png');

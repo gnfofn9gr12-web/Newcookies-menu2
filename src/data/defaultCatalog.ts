@@ -33,6 +33,7 @@ export const DEFAULT_CONTACT_EYEBROW = 'تواصل مباشر وفروعنا';
 export const DEFAULT_CONTACT_TITLE = 'نيو كوكيز .. منذ 2017';
 export const DEFAULT_CONTACT_PHONE_LABEL = 'رقم التواصل والطلب';
 export const DEFAULT_CONTACT_PHONE = '01200051912';
+export const DEFAULT_QR_TITLE_TEXT = 'امسح الكود لتصفح المنيو والأسعار';
 
 export interface StoreBranch {
   id: string;
@@ -78,6 +79,8 @@ export interface StoreSettings {
   contactPhoneLabel: string;
   contactPhone: string;
   branches: StoreBranch[];
+  qrTitleText: string;
+  qrSubtitleText: string;
   openHour: number;
   closeHour: number;
   itemsPerPage: number;
@@ -105,6 +108,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   contactPhoneLabel: DEFAULT_CONTACT_PHONE_LABEL,
   contactPhone: DEFAULT_CONTACT_PHONE,
   branches: DEFAULT_BRANCHES.map((b) => ({ ...b })),
+  qrTitleText: DEFAULT_QR_TITLE_TEXT,
+  qrSubtitleText: '',
   openHour: 9,
   closeHour: 24,
   itemsPerPage: DEFAULT_ITEMS_PER_PAGE,
